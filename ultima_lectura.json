@@ -1,43 +1,43 @@
 {
-  "timestamp": "2026-11-29T03:00:29.431612",
-  "fecha_hora": "29/11/2026 03:00",
+  "timestamp": "2026-11-29T04:00:28.373094",
+  "fecha_hora": "29/11/2026 04:00",
   "galpones": {
     "1": {
       "num": 1,
       "activo": true,
-      "temp": 26.7,
-      "ext": 23.9,
+      "temp": 26.6,
+      "ext": 23.7,
       "hum": 81.0,
-      "exp": 24.5
+      "exp": 24.4
     },
     "2": {
       "num": 2,
       "activo": true,
-      "temp": 25.0,
-      "ext": 24.0,
+      "temp": 24.9,
+      "ext": 24.1,
       "hum": 79.0,
       "exp": 23.0
     },
     "3": {
       "num": 3,
       "activo": true,
-      "temp": 26.5,
+      "temp": 26.4,
       "ext": 23.7,
       "hum": 80.0,
-      "exp": 22.9
+      "exp": 23.0
     },
     "4": {
       "num": 4,
       "activo": true,
-      "temp": 26.0,
-      "ext": 25.1,
+      "temp": 25.9,
+      "ext": 25.0,
       "hum": 81.0,
-      "exp": 22.9
+      "exp": 23.0
     },
     "5": {
       "num": 5,
       "activo": true,
-      "temp": 25.7,
+      "temp": 25.6,
       "ext": 24.0,
       "hum": 84.0,
       "exp": 23.0
@@ -45,16 +45,16 @@
     "6": {
       "num": 6,
       "activo": true,
-      "temp": 25.5,
+      "temp": 25.4,
       "ext": 23.9,
       "hum": 85.0,
-      "exp": 22.0
+      "exp": 22.1
     },
     "7": {
       "num": 7,
       "activo": true,
       "temp": 25.7,
-      "ext": 23.8,
+      "ext": 23.9,
       "hum": 87.0,
       "exp": 23.0
     },
@@ -62,17 +62,17 @@
       "num": 8,
       "activo": true,
       "temp": 25.6,
-      "ext": 24.0,
+      "ext": 23.9,
       "hum": 88.0,
       "exp": 22.9
     },
     "9": {
       "num": 9,
       "activo": true,
-      "temp": 25.5,
+      "temp": 25.4,
       "ext": 24.0,
       "hum": 82.0,
-      "exp": 23.6
+      "exp": 23.5
     },
     "10": {
       "num": 10,
@@ -86,17 +86,17 @@
       "num": 11,
       "activo": true,
       "temp": 26.2,
-      "ext": 24.0,
-      "hum": 84.0,
+      "ext": 24.1,
+      "hum": 85.0,
       "exp": 23.5
     },
     "12": {
       "num": 12,
       "activo": true,
-      "temp": 25.9,
+      "temp": 25.8,
       "ext": 24.1,
       "hum": 90.0,
-      "exp": 22.9
+      "exp": 23.0
     },
     "13": {
       "num": 13,
@@ -104,15 +104,15 @@
       "temp": 26.0,
       "ext": 23.9,
       "hum": 86.0,
-      "exp": 23.8
+      "exp": 23.7
     },
     "14": {
       "num": 14,
       "activo": true,
-      "temp": 25.9,
+      "temp": 25.8,
       "ext": 24.2,
       "hum": 85.0,
-      "exp": 22.6
+      "exp": 22.5
     },
     "15": {
       "num": 15,
