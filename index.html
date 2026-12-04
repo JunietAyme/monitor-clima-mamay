@@ -3134,21 +3134,20 @@
                 // HOJA 3: CONSOLIDADO DIARIO CLIMA
                 // =========================================================================
                 const wsDiario = wb.addWorksheet('Consolidado Diario Clima', { views: [{ state: 'frozen', ySplit: 4 }] });
-                aplicarBanner(wsDiario, 'CONSOLIDADO DIARIO DE CLIMA POR GALPÓN', subInfo, 11);
+                aplicarBanner(wsDiario, 'CONSOLIDADO DIARIO DE CLIMA POR GALPÓN', subInfo, 7);
                 estilizarHeaderTabla(wsDiario, 4, [
-                    'Fecha', 'Zona', 'Galpón', 'Estado Día',
-                    'Temp. Mín (°C)', 'Temp. Prom (°C)', 'Temp. Máx (°C)',
-                    'Exterior Prom (°C)', 'Diferencial (°C)', 'Humedad Mín (%)', 'Humedad Máx (%)'
+                    'Fecha', 'Zona', 'Galpón',
+                    'Temp. Mín (°C)', 'Temp. Máx (°C)',
+                    'Humedad Mín (%)', 'Humedad Máx (%)'
                 ], C_BLUE_DARK);
 
                 const gruposDiarios = {};
                 filtrados.forEach(r => {
                     const key = `${r.fecha}|${r.galpon}`;
                     if (!gruposDiarios[key]) {
-                        gruposDiarios[key] = { fecha: r.fecha, zona: r.encargado, galpon: r.galpon, temps: [], exts: [], hums: [] };
+                        gruposDiarios[key] = { fecha: r.fecha, zona: r.encargado, galpon: r.galpon, temps: [], hums: [] };
                     }
                     if (r.temp !== null) gruposDiarios[key].temps.push(r.temp);
-                    if (r.ext !== null) gruposDiarios[key].exts.push(r.ext);
                     if (r.hum !== null) gruposDiarios[key].hums.push(r.hum);
                 });
 
@@ -3160,32 +3159,26 @@
                     const row = wsDiario.getRow(5 + idx);
                     row.height = 20;
                     const tMin = g.temps.length ? Math.min(...g.temps) : null;
-                    const tProm = avg(g.temps);
                     const tMax = g.temps.length ? Math.max(...g.temps) : null;
-                    const eProm = avg(g.exts);
-                    const diff = (tProm !== null && eProm !== null) ? Number((tProm - eProm).toFixed(1)) : null;
                     const hMin = g.hums.length ? Math.round(Math.min(...g.hums)) : null;
                     const hMax = g.hums.length ? Math.round(Math.max(...g.hums)) : null;
-                    const nivelDia = clasificarNivel(tMax, hMax);
 
-                    [g.fecha, g.zona, g.galpon, '', tMin, tProm, tMax, eProm, diff, hMin, hMax].forEach((v, cIdx) => {
+                    [g.fecha, g.zona, g.galpon, tMin, tMax, hMin, hMax].forEach((v, cIdx) => {
                         const c = row.getCell(cIdx + 1);
                         c.value = v !== null ? v : '—';
                         c.border = bordeFino;
                         c.font = { name: 'Calibri', size: 10, color: { argb: C_SLATE_DARK } };
                         if (idx % 2 === 1) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: C_ZEBRA } };
                         c.alignment = { vertical: 'middle', horizontal: 'center' };
-                        if (cIdx === 3) aplicarBadgeEstado(c, nivelDia);
-                        else if ([4, 5, 6, 7, 8].includes(cIdx) && typeof v === 'number') c.numFmt = cIdx === 8 ? '+0.0;-0.0;0.0' : '0.0';
-                        else if ([9, 10].includes(cIdx) && typeof v === 'number') c.numFmt = '0';
+                        if ([3, 4].includes(cIdx) && typeof v === 'number') c.numFmt = '0.0';
+                        else if ([5, 6].includes(cIdx) && typeof v === 'number') c.numFmt = '0';
                     });
                 });
 
-                wsDiario.autoFilter = { from: 'A4', to: `K${4 + listaDiaria.length}` };
+                wsDiario.autoFilter = { from: 'A4', to: `G${4 + listaDiaria.length}` };
                 wsDiario.columns = [
-                    { width: 13 }, { width: 11 }, { width: 13 }, { width: 16 },
-                    { width: 14 }, { width: 15 }, { width: 14 }, { width: 16 },
-                    { width: 15 }, { width: 15 }, { width: 15 }
+                    { width: 13 }, { width: 11 }, { width: 13 },
+                    { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }
                 ];
 
                 // =========================================================================
