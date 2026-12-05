@@ -1,6 +1,6 @@
 {
-  "timestamp": "2026-12-04T18:00:36.467997",
-  "fecha_hora": "04/12/2026 18:00",
+  "timestamp": "2026-12-04T19:00:30.645997",
+  "fecha_hora": "04/12/2026 19:00",
   "galpones": {
     "1": {
       "num": 1,
@@ -109,10 +109,10 @@
     "14": {
       "num": 14,
       "activo": true,
-      "temp": 26.1,
-      "ext": 24.6,
-      "hum": 83.0,
-      "exp": 22.8
+      "temp": null,
+      "ext": null,
+      "hum": null,
+      "exp": null
     },
     "15": {
       "num": 15,
