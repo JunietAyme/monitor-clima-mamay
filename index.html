@@ -1,4 +1,3 @@
-<!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
     <meta charset="UTF-8">
@@ -658,7 +657,7 @@
     </div>
 
     <script id="script-manifest" src="data/manifest.js" defer></script>
-<script id="script-datos-vivo" src="data/reciente.js" defer></script>
+    <script id="script-datos-vivo" src="data/reciente.js" defer></script>
     <script>
         const UMBRAL_TEMP_PREV = 23.0;
         const UMBRAL_TEMP_CRIT = 26.0;
@@ -682,17 +681,16 @@
         let galponesEnLinea = new Set();
         let excluirGalponesLimpieza = true;
         let galponesActivos = new Set();
-        let tipoGraficoActual = 'lineas'; // Supervisora prefiere líneas por defecto
+        let tipoGraficoActual = 'lineas';
         let vistaPrincipalActual = 'clima';
         let modoGraficoCruce = 'galpon';
         let galponModalActual = null;
         let inicializado = false;
 
-        // Estado de datos productivos cargados desde Excel
         let PRODUCCION_DATA = {
-            semanas: [],       // [{ numSem: 45, etiqueta: 'SEM 45', inicio: '2026-11-07', fin: '2026-11-13', textoRango: 'Sáb 07/11 – Vie 13/11' }]
-            consolidado: [],   // 1 registro por (numSem, numGalpon), con GLP.14 agregado
-            detalleLotes: []   // filas crudas por lote (incluye GLP.14 HISEX y HY-LINE separados)
+            semanas: [],
+            consolidado: [],
+            detalleLotes: []
         };
 
         const applePalette = [
@@ -739,11 +737,9 @@
             return p.length === 3 ? `${p[2]}/${p[1]}` : fechaIso;
         }
 
-        // Semana operativa: Sábado -> Viernes
         function obtenerRangoSemanaOperativa(numSem, anio = 2026) {
-            // Encontrar el primer sábado del año (2026-01-03 es sábado)
             const ene1 = new Date(Date.UTC(anio, 0, 1));
-            const diaSem = ene1.getUTCDay(); // 0=Dom, 6=Sáb
+            const diaSem = ene1.getUTCDay();
             const offsetSab = (6 - diaSem + 7) % 7;
             const primerSabado = new Date(Date.UTC(anio, 0, 1 + offsetSab));
             const inicio = new Date(primerSabado.getTime() + (numSem - 1) * 7 * 86400000);
@@ -817,6 +813,68 @@
             renderizarVistaCruce();
         }
 
+        // --- GESTOR DE PARTICIONES HISTÓRICAS (LAZY LOADING) ---
+        const CHUNKS_CARGADOS = new Set(['reciente']);
+        const CHUNKS_EN_CURSO = new Map();
+        window.MAMAY_CHUNKS = window.MAMAY_CHUNKS || {};
+
+        function cargarScriptChunk(ruta, claveChunk) {
+            if (CHUNKS_CARGADOS.has(claveChunk)) return Promise.resolve();
+            if (CHUNKS_EN_CURSO.has(claveChunk)) return CHUNKS_EN_CURSO.get(claveChunk);
+
+            const promesa = new Promise((resolve) => {
+                const s = document.createElement('script');
+                s.src = `${ruta}?v=${encodeURIComponent(window.MAMAY_MANIFEST?.actualizado || Date.now())}`;
+                s.onload = () => {
+                    CHUNKS_CARGADOS.add(claveChunk);
+                    CHUNKS_EN_CURSO.delete(claveChunk);
+                    resolve(true);
+                };
+                s.onerror = () => {
+                    CHUNKS_EN_CURSO.delete(claveChunk);
+                    resolve(false);
+                };
+                document.body.appendChild(s);
+            });
+
+            CHUNKS_EN_CURSO.set(claveChunk, promesa);
+            return promesa;
+        }
+
+        function fusionarRegistrosSinDuplicados(nuevos) {
+            if (!Array.isArray(nuevos) || !nuevos.length) return;
+            const mapa = new Map();
+            (window.REGISTROS_GLOBALES || []).forEach(r => {
+                mapa.set(`${r.fecha}|${r.hora}|${r.galpon}`, r);
+            });
+            nuevos.forEach(r => {
+                const limpio = { ...r, galpon: limpiarNombreGalpon(r.galpon) };
+                mapa.set(`${limpio.fecha}|${limpio.hora}|${limpio.galpon}`, limpio);
+            });
+            window.REGISTROS_GLOBALES = Array.from(mapa.values()).sort(
+                (a, b) => a.fecha.localeCompare(b.fecha) || a.hora.localeCompare(b.hora) || obtenerNumGalpon(a.galpon) - obtenerNumGalpon(b.galpon)
+            );
+        }
+
+        async function asegurarMesesDisponibles(mesesRequeridos) {
+            const disponibles = window.MAMAY_MANIFEST?.meses || [];
+            const pendientes = mesesRequeridos.filter(m => disponibles.includes(m) && !CHUNKS_CARGADOS.has(m));
+            if (!pendientes.length) return;
+
+            const lbl = document.getElementById('lbl-actualizado');
+            const txtPrev = lbl ? lbl.innerText : '';
+            if (lbl) lbl.innerText = 'Cargando histórico...';
+
+            await Promise.all(pendientes.map(async (mes) => {
+                await cargarScriptChunk(`data/historico/${mes}.js`, mes);
+                if (window.MAMAY_CHUNKS[mes]) {
+                    fusionarRegistrosSinDuplicados(window.MAMAY_CHUNKS[mes]);
+                }
+            }));
+
+            if (lbl) lbl.innerText = txtPrev;
+        }
+
         // --- PARSER DE EXCEL DE PRODUCCIÓN (corregido.xlsx con SEM 45, 46, 47, 48...) ---
         function numVal(v) {
             if (v === null || v === undefined || v === '' || v === '—') return null;
@@ -847,7 +905,6 @@
                     const numSem = parseInt(matchSem[1], 10);
                     if (!numSem) return;
 
-                    // Detectar año si aparece en las primeras 5 filas (ej. 2026 o 2027)
                     let anio = null;
                     for (let r = 1; r <= 5; r++) {
                         ws.getRow(r).eachCell(cell => {
@@ -874,7 +931,6 @@
                     const infoSem = obtenerRangoSemanaOperativa(numSem, anio);
                     semanasMap.set(numSem, infoSem);
 
-                    // Buscar fila de cabecera donde esté "GLP"
                     let headerRowIdx = 9;
                     for (let r = 6; r <= 12; r++) {
                         let encontrado = false;
@@ -909,7 +965,7 @@
                         const difPost = numVal(row.getCell(9).value);
                         const ventaEstado = String(row.getCell(10).value || '').trim();
                         const muertos = numVal(row.getCell(11).value) ?? 0;
-                        const mortSemPct = numVal(row.getCell(12).value); // fracción (ej. 0.0017 = 0.17%)
+                        const mortSemPct = numVal(row.getCell(12).value);
                         const mortAcumPct = numVal(row.getCell(13).value);
                         const mortStdPct = numVal(row.getCell(14).value);
                         const graStd = numVal(row.getCell(15).value);
@@ -921,7 +977,6 @@
                         const pesoHuevoStd = numVal(row.getCell(22).value);
                         const pesoHuevoReal = numVal(row.getCell(23).value);
 
-                        // Javas diarias (360 huevos por java)
                         const javasDiarias = (avesActual > 0 && postSem !== null)
                             ? (avesActual * (postSem / 100)) / 360
                             : 0;
@@ -986,7 +1041,6 @@
             }
         }
 
-        // Consolida 1 fila por (numSem, numGalpon) — une GLP.14 (HISEX + HY-LINE) y etiqueta G02/G18/G10
         function consolidarProduccionPorGalpon(semanas, detalleLotes) {
             const resultado = [];
 
@@ -1139,13 +1193,22 @@
                 document.getElementById('lbl-estado-prod').textContent = rangoStr;
                 document.getElementById('badge-tab-semanas').textContent = rangoStr;
 
-                // Seleccionar por defecto la última semana si no había selección previa
                 if (prevVal && sems.some(s => String(s.numSem) === prevVal)) {
                     selectSem.value = prevVal;
                 } else {
                     selectSem.value = String(sems[sems.length - 1].numSem);
                 }
                 actualizarEtiquetaRangoActivo();
+
+                const semAct = selectSem.value;
+                if (semAct !== 'todas') {
+                    const objS = sems.find(s => String(s.numSem) === semAct);
+                    if (objS) {
+                        asegurarMesesDisponibles(Array.from(new Set([objS.inicio.slice(0, 7), objS.fin.slice(0, 7)]))).then(() => {
+                            if (vistaPrincipalActual === 'cruce') renderizarVistaCruce();
+                        });
+                    }
+                }
             }
         }
 
@@ -1166,43 +1229,51 @@
             }
         }
 
-        function alCambiarSemana() {
+        async function alCambiarSemana() {
             actualizarEtiquetaRangoActivo();
             const val = document.getElementById('filtro-semana').value;
-            // Si estamos en telemetría climática y eligieron una semana operativa, limpiar filtro de día único para mostrar toda la semana Sáb-Vie
-            if (val !== 'todas' && vistaPrincipalActual === 'clima') {
-                document.getElementById('filtro-mes').value = 'todos';
-                poblarSelectorDias('todos', false);
-                document.getElementById('filtro-dia').value = 'todos';
+            if (val === 'todas') {
+                await asegurarMesesDisponibles(window.MAMAY_MANIFEST?.meses || []);
+            } else {
+                const objSem = PRODUCCION_DATA.semanas.find(s => String(s.numSem) === val);
+                if (objSem) {
+                    const mesesSem = Array.from(new Set([objSem.inicio.slice(0, 7), objSem.fin.slice(0, 7)]));
+                    await asegurarMesesDisponibles(mesesSem);
+                }
+                if (vistaPrincipalActual === 'clima') {
+                    document.getElementById('filtro-mes').value = 'todos';
+                    poblarSelectorDias('todos', false);
+                    document.getElementById('filtro-dia').value = 'todos';
+                }
             }
             aplicarFiltros();
         }
 
         function recargarDatosEnVivo() {
-    const icono = document.getElementById('icono-actualizar');
-    if (icono) icono.classList.add('rotate-180');
+            const icono = document.getElementById('icono-actualizar');
+            if (icono) icono.classList.add('rotate-180');
 
-    ['script-manifest', 'script-datos-vivo'].forEach(id => {
-        const prev = document.getElementById(id);
-        if (prev) prev.remove();
-    });
+            ['script-manifest', 'script-datos-vivo'].forEach(id => {
+                const prev = document.getElementById(id);
+                if (prev) prev.remove();
+            });
 
-    const t = Date.now();
-    const sManifest = document.createElement('script');
-    sManifest.id = 'script-manifest';
-    sManifest.src = `data/manifest.js?t=${t}`;
+            const t = Date.now();
+            const sManifest = document.createElement('script');
+            sManifest.id = 'script-manifest';
+            sManifest.src = `data/manifest.js?t=${t}`;
 
-    const sReciente = document.createElement('script');
-    sReciente.id = 'script-datos-vivo';
-    sReciente.src = `data/reciente.js?t=${t}`;
-    sReciente.onload = sReciente.onerror = () => {
-        cargarDatos();
-        setTimeout(() => { if (icono) icono.classList.remove('rotate-180'); }, 350);
-    };
+            const sReciente = document.createElement('script');
+            sReciente.id = 'script-datos-vivo';
+            sReciente.src = `data/reciente.js?t=${t}`;
+            sReciente.onload = sReciente.onerror = () => {
+                cargarDatos();
+                setTimeout(() => { if (icono) icono.classList.remove('rotate-180'); }, 350);
+            };
 
-    document.body.appendChild(sManifest);
-    document.body.appendChild(sReciente);
-}
+            document.body.appendChild(sManifest);
+            document.body.appendChild(sReciente);
+        }
 
         function cambiarTipoGrafico(tipo) {
             tipoGraficoActual = tipo;
@@ -1314,88 +1385,95 @@
             }
         }
 
-        function alCambiarMes() {
+        async function alCambiarMes() {
             const mes = document.getElementById('filtro-mes').value;
             document.getElementById('filtro-semana').value = 'todas';
             actualizarEtiquetaRangoActivo();
+
+            if (mes === 'todos') {
+                await asegurarMesesDisponibles(window.MAMAY_MANIFEST?.meses || []);
+            } else {
+                await asegurarMesesDisponibles([mes]);
+            }
+
             poblarSelectorDias(mes, false);
             aplicarFiltros();
         }
 
         function cargarDatos() {
-    const fuente = window.DATOS_MAMAY_RECIENTE || window.DATOS_MAMAY_AUTO;
-    if (!fuente) {
-        document.getElementById('lbl-actualizado').innerText = "Sin datos";
-        return;
-    }
+            const fuente = window.DATOS_MAMAY_RECIENTE || window.DATOS_MAMAY_AUTO;
+            if (!fuente) {
+                document.getElementById('lbl-actualizado').innerText = "Sin datos";
+                return;
+            }
 
-    const actualizadoStr = window.MAMAY_MANIFEST?.actualizado || fuente.actualizado;
-    const horaAct = actualizadoStr ? actualizadoStr.split(' ').pop().slice(0, 5) : 'En línea';
-    document.getElementById('lbl-actualizado').innerText = horaAct;
+            const actualizadoStr = window.MAMAY_MANIFEST?.actualizado || fuente.actualizado;
+            const horaAct = actualizadoStr ? actualizadoStr.split(' ').pop().slice(0, 5) : 'En línea';
+            document.getElementById('lbl-actualizado').innerText = horaAct;
 
-    fusionarRegistrosSinDuplicados(fuente.registros || []);
-    const registros = window.REGISTROS_GLOBALES || [];
+            fusionarRegistrosSinDuplicados(fuente.registros || []);
+            const registros = window.REGISTROS_GLOBALES || [];
 
-    const mesesSet = new Set(window.MAMAY_MANIFEST?.meses || []);
-    galponesConDatos = new Set();
-    galponesEnLinea = new Set();
-    let ultimaFechaGlobal = '';
+            const mesesSet = new Set(window.MAMAY_MANIFEST?.meses || []);
+            galponesConDatos = new Set();
+            galponesEnLinea = new Set();
+            let ultimaFechaGlobal = '';
 
-    registros.forEach(r => {
-        if (r.fecha) {
-            mesesSet.add(r.fecha.substring(0, 7));
-            if (r.fecha > ultimaFechaGlobal) ultimaFechaGlobal = r.fecha;
+            registros.forEach(r => {
+                if (r.fecha) {
+                    mesesSet.add(r.fecha.substring(0, 7));
+                    if (r.fecha > ultimaFechaGlobal) ultimaFechaGlobal = r.fecha;
+                }
+                if (r.galpon) galponesConDatos.add(r.galpon);
+            });
+
+            registros.forEach(r => {
+                if (r.fecha === ultimaFechaGlobal && r.galpon) {
+                    galponesEnLinea.add(r.galpon);
+                }
+            });
+
+            const enLineaOperativos = Array.from(galponesEnLinea).filter(g => obtenerNumGalpon(g) !== 2).length;
+            document.getElementById('lbl-subtitulo-header').textContent =
+                `Telemetría · ${galponesEnLinea.size} en línea (${enLineaOperativos} prod.) / ${TOTAL_GALPONES_GRANJA} galpones`;
+
+            const selectMes = document.getElementById('filtro-mes');
+            const mesPrevio = selectMes.value;
+            selectMes.innerHTML = '<option value="todos">Todos los meses</option>';
+            Array.from(mesesSet).sort().reverse().forEach(m => {
+                const opt = document.createElement('option');
+                opt.value = m;
+                opt.textContent = m;
+                selectMes.appendChild(opt);
+            });
+            if (mesesSet.has(mesPrevio)) selectMes.value = mesPrevio;
+
+            if (!inicializado) {
+                inicializado = true;
+                CATALOGO_GALPONES.forEach(g => galponesActivos.add(g));
+                poblarSelectorDias(selectMes.value, true);
+                restaurarProduccionDesdeStorage();
+
+                const params = new URLSearchParams(window.location.search);
+                const zonaParam = (params.get('zona') || '').toLowerCase();
+                const galponParam = params.get('galpon');
+
+                if (zonaParam === 'arias') aplicarPreset('Arias');
+                else if (zonaParam === 'castillo') aplicarPreset('Castillo');
+
+                if (galponParam) {
+                    const numObj = obtenerNumGalpon(galponParam);
+                    const encontrado = CATALOGO_GALPONES.find(g => obtenerNumGalpon(g) === numObj && galponesConDatos.has(g));
+                    if (encontrado) setTimeout(() => abrirModalGalpon(encontrado), 150);
+                }
+            } else {
+                poblarSelectorDias(selectMes.value, false);
+            }
+
+            renderPills();
+            cambiarTipoGrafico(tipoGraficoActual);
+            if (galponModalActual) renderizarContenidoModal(galponModalActual);
         }
-        if (r.galpon) galponesConDatos.add(r.galpon);
-    });
-
-    registros.forEach(r => {
-        if (r.fecha === ultimaFechaGlobal && r.galpon) {
-            galponesEnLinea.add(r.galpon);
-        }
-    });
-
-    const enLineaOperativos = Array.from(galponesEnLinea).filter(g => obtenerNumGalpon(g) !== 2).length;
-    document.getElementById('lbl-subtitulo-header').textContent =
-        `Telemetría · ${galponesEnLinea.size} en línea (${enLineaOperativos} prod.) / ${TOTAL_GALPONES_GRANJA} galpones`;
-
-    const selectMes = document.getElementById('filtro-mes');
-    const mesPrevio = selectMes.value;
-    selectMes.innerHTML = '<option value="todos">Todos los meses</option>';
-    Array.from(mesesSet).sort().reverse().forEach(m => {
-        const opt = document.createElement('option');
-        opt.value = m;
-        opt.textContent = m;
-        selectMes.appendChild(opt);
-    });
-    if (mesesSet.has(mesPrevio)) selectMes.value = mesPrevio;
-
-    if (!inicializado) {
-        inicializado = true;
-        CATALOGO_GALPONES.forEach(g => galponesActivos.add(g));
-        poblarSelectorDias(selectMes.value, true);
-        restaurarProduccionDesdeStorage();
-
-        const params = new URLSearchParams(window.location.search);
-        const zonaParam = (params.get('zona') || '').toLowerCase();
-        const galponParam = params.get('galpon');
-
-        if (zonaParam === 'arias') aplicarPreset('Arias');
-        else if (zonaParam === 'castillo') aplicarPreset('Castillo');
-
-        if (galponParam) {
-            const numObj = obtenerNumGalpon(galponParam);
-            const encontrado = CATALOGO_GALPONES.find(g => obtenerNumGalpon(g) === numObj && galponesConDatos.has(g));
-            if (encontrado) setTimeout(() => abrirModalGalpon(encontrado), 150);
-        }
-    } else {
-        poblarSelectorDias(selectMes.value, false);
-    }
-
-    renderPills();
-    cambiarTipoGrafico(tipoGraficoActual);
-    if (galponModalActual) renderizarContenidoModal(galponModalActual);
-}
 
         function renderPills() {
             const container = document.getElementById('selector-galpones');
@@ -1979,7 +2057,6 @@
                 return;
             }
 
-            // Modo 'lineas' con referencia Exterior
             const datasetsTemp = [
                 {
                     label: 'Exterior',
@@ -2119,7 +2196,6 @@
             const filas = obtenerRegistrosCruceFiltrados();
             const semFiltro = document.getElementById('filtro-semana').value;
 
-            // Si se eligieron varias semanas, para los KPIs puntuales de población usamos la última semana elegida (no sumar población entre semanas)
             const ultimaSemNum = semFiltro === 'todas'
                 ? PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1].numSem
                 : parseInt(semFiltro, 10);
@@ -2172,7 +2248,6 @@
             document.getElementById('prod-kpi-agua').textContent =
                 `Agua: ${aguaProm !== null ? Math.round(aguaProm) + ' ml' : '—'} · Conv: ${convProm !== null ? convProm.toFixed(2) : '—'}`;
 
-            // Bloque B: Clima del período seleccionado (Sáb-Vie)
             const regsClimaPer = obtenerRegistrosClimaFiltrados(true);
             const tempsC = regsClimaPer.map(r => r.temp).filter(v => v !== null);
             const extsC = regsClimaPer.map(r => r.ext).filter(v => v !== null);
@@ -2212,7 +2287,6 @@
                 ? `Pico: ${galpCalor.galpon.replace('Galpón ', 'G')} (${galpCalor.tempMax.toFixed(1)}°C)`
                 : 'Mayor temp.: —';
 
-            // Tabla consolidada de la semana activa (o última semana si eligió "todas")
             const tbody = document.getElementById('tabla-cruce-body');
             tbody.innerHTML = '';
 
@@ -2414,7 +2488,6 @@
                 return;
             }
 
-            // Modo 'semanal': Evolución multi-semana (SEM 45 -> SEM 46 -> SEM 47...)
             document.getElementById('titulo-cruce-g1').textContent = 'Evolución Semanal: % Postura Real vs. Estándar';
             document.getElementById('desc-cruce-g1').textContent = 'Tendencia operativa Sábado → Viernes según semanas cargadas';
             document.getElementById('titulo-cruce-g2').textContent = 'Evolución Semanal: Temp. Promedio y Javas/día';
@@ -2565,7 +2638,6 @@
             document.getElementById('modal-kpi-ext').textContent = ultimo && ultimo.ext !== null ? `${ultimo.ext.toFixed(1)}°C` : '—';
             document.getElementById('modal-kpi-hum').textContent = ultimo && ultimo.hum !== null ? `${ultimo.hum}%` : '—';
 
-            // Mostrar resumen productivo en modal si hay Excel cargado
             const bloqueProd = document.getElementById('modal-bloque-prod');
             if (PRODUCCION_DATA.semanas.length) {
                 const semFiltro = document.getElementById('filtro-semana').value;
@@ -2688,6 +2760,17 @@
                 const mesFiltro = document.getElementById('filtro-mes').value;
                 const diaFiltro = document.getElementById('filtro-dia').value;
 
+                if (semFiltro === 'todas' && mesFiltro === 'todos' && diaFiltro === 'todos') {
+                    await asegurarMesesDisponibles(window.MAMAY_MANIFEST?.meses || []);
+                } else if (mesFiltro !== 'todos') {
+                    await asegurarMesesDisponibles([mesFiltro]);
+                } else if (semFiltro !== 'todas') {
+                    const objSExp = PRODUCCION_DATA.semanas.find(s => String(s.numSem) === semFiltro);
+                    if (objSExp) {
+                        await asegurarMesesDisponibles(Array.from(new Set([objSExp.inicio.slice(0, 7), objSExp.fin.slice(0, 7)])));
+                    }
+                }
+
                 const seleccionadosTodos = CATALOGO_GALPONES.filter(g => galponesActivos.has(g));
                 const seleccionadosConectados = seleccionadosTodos.filter(g => galponesConDatos.has(g));
                 const filtrados = obtenerRegistrosClimaFiltrados(hayProd && vistaPrincipalActual === 'cruce');
@@ -2786,13 +2869,9 @@
 
                 const subInfo = `${etiquetaPeriodo} | Galpones elegidos: ${seleccionadosTodos.length} | Semana operativa Sáb–Vie | Generado: ${new Date().toLocaleString('es-PE')}`;
 
-                // =========================================================================
-                // HOJA 1: RESUMEN EJECUTIVO (BLOQUES SEPARADOS Y LIMPIOS + LÍNEAS)
-                // =========================================================================
                 const wsExec = wb.addWorksheet('Resumen Ejecutivo', { views: [{ showGridLines: true }] });
                 aplicarBanner(wsExec, 'RESUMEN EJECUTIVO — CLIMA Y PRODUCCIÓN', subInfo, 9);
 
-                // --- BLOQUE 1: RESUMEN CLIMÁTICO ---
                 wsExec.mergeCells(4, 1, 4, 9);
                 const tClima = wsExec.getCell(4, 1);
                 tClima.value = '1. RESUMEN CLIMÁTICO DEL PERÍODO (TELEMETRÍA AUTOMÁTICA)';
@@ -2839,7 +2918,6 @@
 
                 let filaActual = 8;
 
-                // --- BLOQUE 2: RESUMEN PRODUCTIVO (Si hay Excel subido) ---
                 let filasCruce = [];
                 if (hayProd) {
                     filasCruce = obtenerRegistrosCruceFiltrados();
@@ -2908,7 +2986,6 @@
                     filaActual += 2;
                 }
 
-                // --- BLOQUE 3: COMPARATIVA POR ZONA (ARIAS vs CASTILLO) ---
                 wsExec.mergeCells(filaActual, 1, filaActual, 9);
                 const tZona = wsExec.getCell(filaActual, 1);
                 tZona.value = '3. COMPARATIVA CONSOLIDADA POR ZONA OPERATIVA';
@@ -2974,11 +3051,9 @@
                     { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }
                 ];
 
-                // Incrustar 2 GRÁFICOS DE LÍNEAS LIMPIOS en Resumen Ejecutivo
                 const filaImg = filaActual + 1;
                 const crearCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
-                // Gráfico Línea 1: Evolución Térmica
                 const cLine1 = crearCanvas(640, 310);
                 const tiemposU = Array.from(new Set(filtrados.map(r => `${r.fecha} ${r.hora.slice(0, 5)}`))).sort();
                 const chL1 = new Chart(cLine1.getContext('2d'), {
@@ -3081,9 +3156,6 @@
                     chL2.destroy();
                 }
 
-                // =========================================================================
-                // HOJA 2: CRUCE CLIMA × PRODUCCIÓN (SI HAY EXCEL SUBIDO)
-                // =========================================================================
                 if (hayProd) {
                     const wsCruce = wb.addWorksheet('Cruce Clima x Prod', { views: [{ state: 'frozen', ySplit: 4 }] });
                     aplicarBanner(wsCruce, 'MATRIZ INTEGRADA CLIMA × PRODUCCIÓN (SEMANA OPERATIVA SÁB–VIE)', subInfo, 15);
@@ -3133,9 +3205,6 @@
                     ];
                 }
 
-                // =========================================================================
-                // HOJA 3: CONSOLIDADO DIARIO CLIMA
-                // =========================================================================
                 const wsDiario = wb.addWorksheet('Consolidado Diario Clima', { views: [{ state: 'frozen', ySplit: 4 }] });
                 aplicarBanner(wsDiario, 'CONSOLIDADO DIARIO DE CLIMA POR GALPÓN', subInfo, 7);
                 estilizarHeaderTabla(wsDiario, 4, [
@@ -3184,9 +3253,6 @@
                     { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }
                 ];
 
-                // =========================================================================
-                // HOJA 4: ALERTAS CLIMÁTICAS
-                // =========================================================================
                 const wsAlert = wb.addWorksheet('Alertas Climáticas', { views: [{ state: 'frozen', ySplit: 4 }] });
                 const incidencias = filtrados
                     .filter(r => clasificarNivel(r.temp, r.hum) !== 'normal')
