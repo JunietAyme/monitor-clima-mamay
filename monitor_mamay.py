@@ -313,15 +313,23 @@ def enviar_telegram(mensaje_html, url_boton=None, texto_boton="Abrir Dashboard e
             "inline_keyboard": [[{"text": texto_boton, "url": link}]]
         }
 
-    try:
-        r = requests.post(url, json=payload, timeout=15)
-        logging.info(f"Telegram enviado (HTTP {r.status_code})")
-        if r.status_code != 200:
-            logging.warning(f"Detalle Telegram: {r.text}")
-    except requests.exceptions.RequestException as e:
-        logging.warning(f"Sin red al enviar Telegram: {e}")
-    except Exception as e:
-        logging.error(f"Error inesperado enviando Telegram: {e}")
+    for intento in range(1, 4):
+        try:
+            r = requests.post(url, json=payload, timeout=15)
+            if r.status_code == 200:
+                logging.info(f"Telegram enviado (HTTP 200)")
+                return True
+            logging.warning(f"Telegram HTTP {r.status_code} (intento {intento}/3): {r.text}")
+            if r.status_code not in (429, 500, 502, 503, 504):
+                return False
+        except requests.exceptions.RequestException as e:
+            logging.warning(f"Sin red al enviar Telegram (intento {intento}/3): {e}")
+        except Exception as e:
+            logging.error(f"Error inesperado enviando Telegram: {e}")
+            return False
+        if intento < 3:
+            time.sleep(intento * 2)
+    return False
 
 
 def activar_teclado_consulta(chat_id):
@@ -930,7 +938,7 @@ def procesar_ciclo(forzar_reporte=False):
         if ok_web is False and os.getenv('MAMAY_BFN_SESSION'):
             raise RuntimeError('actualizar_excel_mensual() devolvio False en la nube.')
     except Exception as e:
-        logging.error(f'Error actualizando Excel / datos_clima.js: {e}')
+        logging.error(f'Error actualizando Excel / chunks JS: {e}')
         if os.getenv('MAMAY_BFN_SESSION'):
             raise
 

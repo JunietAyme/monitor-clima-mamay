@@ -41,7 +41,9 @@ jobs:
           MAMAY_BFN_SESSION: ${{ secrets.MAMAY_BFN_SESSION }}
           MAMAY_TG_TOKEN: ${{ secrets.MAMAY_TG_TOKEN }}
           MAMAY_TG_CHAT_ID: ${{ secrets.MAMAY_TG_CHAT_ID }}
-        run: python monitor_mamay.py --una-vez
+        run: |
+          python -m unittest discover -s tests
+          python monitor_mamay.py --una-vez
 
       - name: Validar integridad e historial particionado
         run: |

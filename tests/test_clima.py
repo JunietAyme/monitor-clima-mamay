@@ -1,11 +1,11 @@
-import csv
+﻿import csv
 import importlib.util
 import sys
 import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -37,11 +37,14 @@ class TestMonitorClima(unittest.TestCase):
         src = (REPO_ROOT / "guardar_sesion.py").read_text(encoding="utf-8-sig")
         self.assertIn("Path(__file__).resolve().parent", src)
 
-    def test_dashboard_tiene_galpones_en_linea_y_escape_html(self):
+    def test_dashboard_modularizado_tiene_funciones_clave(self):
         html = (REPO_ROOT / "index.html").read_text(encoding="utf-8")
-        self.assertIn("galponesEnLinea", html)
-        self.assertIn("function escapeHtml", html)
-        self.assertIn("idxGalponTiempo", html)
+        self.assertIn('href="css/styles.css"', html)
+        self.assertIn('src="js/app.js"', html)
+        js_todo = "\n".join(p.read_text(encoding="utf-8") for p in sorted((REPO_ROOT / "js").glob("*.js")))
+        self.assertIn("galponesEnLinea", js_todo)
+        self.assertIn("function escapeHtml", js_todo)
+        self.assertIn("idxGalponTiempo", js_todo)
 
     def test_clasificar_estado_umbrales(self):
         estado_norm, _ = mm.clasificar_estado(23.0, 72.0, 23.0)
@@ -55,6 +58,42 @@ class TestMonitorClima(unittest.TestCase):
 
         estado_crit_hum, _ = mm.clasificar_estado(22.0, 81.0, 22.0)
         self.assertEqual(estado_crit_hum, "CRITICO")
+
+    def test_diagnosticar_motivos_detecta_delta_y_diferencial(self):
+        g = {"temp": 26.5, "hum": 82.0, "exp": 26.5, "ext": 22.0}
+        previo = {"ultima_temp": 25.0, "ultima_hum": 78.0}
+        motivos = mm.diagnosticar_motivos(g, previo)
+        texto = " | ".join(motivos)
+        self.assertIn("Temp. interior crítica", texto)
+        self.assertIn("+1.5 °C", texto)
+        self.assertIn("Humedad crítica", texto)
+        self.assertIn("Diferencial vs. exterior", texto)
+
+    def test_toca_resumen_programado(self):
+        slot_objetivo = mm.HORAS_RESUMEN[0]
+        hh, minuto = map(int, slot_objetivo.split(":"))
+        dt = datetime(2026, 12, 10, hh, minuto + 2)
+        self.assertEqual(mm.toca_resumen_programado(dt, []), slot_objetivo)
+        self.assertIsNone(mm.toca_resumen_programado(dt, [slot_objetivo]))
+
+    def test_guardar_y_cargar_estado_atomico(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            estado_tmp = str(Path(tmpdir) / "estado_test.json")
+            with patch.object(mm, "ESTADO_FILE", estado_tmp):
+                datos = {"fecha": "2026-12-10", "galpones": {"1": {"nivel": "CRITICO"}}, "tecnico": {}, "resumenes": ["07:00"]}
+                mm.guardar_estado(datos)
+                cargado = mm.cargar_estado("2026-12-10")
+                self.assertEqual(cargado["galpones"]["1"]["nivel"], "CRITICO")
+                otro_dia = mm.cargar_estado("2026-12-11")
+                self.assertEqual(otro_dia["galpones"], {})
+
+    def test_enviar_telegram_reintenta_ante_fallo_transitorio(self):
+        resp_503 = MagicMock(status_code=503, text="Service Unavailable")
+        resp_200 = MagicMock(status_code=200, text="OK")
+        with patch.object(mm.requests, "post", side_effect=[resp_503, resp_200]) as mock_post, patch.object(mm.time, "sleep"):
+            ok = mm.enviar_telegram("<b>Prueba</b>")
+            self.assertTrue(ok)
+            self.assertEqual(mock_post.call_count, 2)
 
     def test_guardar_historial_csv_deduplica_por_minuto_y_galpon(self):
         galpones = {
