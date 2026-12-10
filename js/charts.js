@@ -575,6 +575,10 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-500/15 text-zinc-400">Sin métricas</span>`;
                 } else if (f.estadoOperativo === 'venta') {
                     badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-500/15 text-purple-400">En venta</span>`;
+                } else if (f.estadoOperativo === 'sin_datos' || ((!f.horasMonitoreadas || f.horasMonitoreadas <= 0) && (!f.avesActual || f.avesActual <= 0))) {
+                    badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-500/15 text-zinc-400">Sin datos</span>`;
+                } else if (!f.avesActual || f.avesActual <= 0) {
+                    badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-apple-green/15 text-apple-green">Activo (sin prod.)</span>`;
                 }
 
                 const clasePost = f.difPost !== null

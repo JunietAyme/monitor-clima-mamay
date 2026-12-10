@@ -10,10 +10,12 @@ function recargarDatosEnVivo() {
             const t = Date.now();
             const sManifest = document.createElement('script');
             sManifest.id = 'script-manifest';
+            sManifest.async = false;
             sManifest.src = `${(window.location.protocol === 'file:' ? 'https://junietayme.github.io/monitor-clima-mamay/data' : 'data')}/manifest.js?t=${t}`;
 
             const sReciente = document.createElement('script');
             sReciente.id = 'script-datos-vivo';
+            sReciente.async = false;
             sReciente.src = `${(window.location.protocol === 'file:' ? 'https://junietayme.github.io/monitor-clima-mamay/data' : 'data')}/reciente.js?t=${t}`;
             sReciente.onload = sReciente.onerror = () => {
                 cargarDatos();
