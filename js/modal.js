@@ -76,9 +76,9 @@
             tbody.innerHTML = '';
             regs.slice(-10).reverse().forEach(r => {
                 const tr = document.createElement('tr');
-                const claseT = r.temp !== null && r.temp >= UMBRAL_TEMP_CRIT
+                const claseT = sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_CRIT
                     ? 'text-apple-red font-bold'
-                    : (r.temp !== null && r.temp > UMBRAL_TEMP_PREV ? 'text-apple-orange font-semibold' : '');
+                    : (sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_PREV ? 'text-apple-orange font-semibold' : '');
                 const claseH = r.hum !== null && r.hum > UMBRAL_HUM_CRIT
                     ? 'text-apple-red font-bold'
                     : (r.hum !== null && r.hum > UMBRAL_HUM_PREV ? 'text-apple-orange font-semibold' : '');

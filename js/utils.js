@@ -1,5 +1,5 @@
-const UMBRAL_TEMP_PREV = 23.0;
-        const UMBRAL_TEMP_CRIT = 26.0;
+const UMBRAL_TEMP_PREV = 26.5;
+        const UMBRAL_TEMP_CRIT = 28.0;
         const UMBRAL_HUM_PREV = 72.0;
         const UMBRAL_HUM_CRIT = 80.0;
         const TOTAL_GALPONES_GRANJA = 18;
@@ -54,6 +54,27 @@ const UMBRAL_TEMP_PREV = 23.0;
 
         function obtenerNumGalpon(g) {
             return parseInt(String(g || '').replace(/\D/g, ''), 10) || 0;
+        }
+
+        function tempEfectivaRegistro(r) {
+            if (!r) return null;
+            if (r.exp !== null && r.exp !== undefined) return r.exp;
+            if (r.temp !== null && r.temp !== undefined) return r.temp;
+            return null;
+        }
+
+        function sensTemp(r) {
+            if (!r) return null;
+            if (r.exp !== null && r.exp !== undefined) return r.exp;
+            if (r.temp !== null && r.temp !== undefined) return r.temp;
+            return null;
+        }
+
+        function nivelPorSensacion(val) {
+            if (val === null || val === undefined) return 'sin_dato';
+            if (val >= UMBRAL_TEMP_CRIT) return 'critico';
+            if (val >= UMBRAL_TEMP_PREV) return 'preventivo';
+            return 'normal';
         }
 
         function clasificarNivel(temp, hum) {

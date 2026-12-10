@@ -150,7 +150,7 @@
                 const humsAll = filtrados.map(r => r.hum).filter(v => v !== null);
                 let cntCrit = 0, cntPrev = 0;
                 filtrados.forEach(r => {
-                    const nv = clasificarNivel(r.temp, r.hum);
+                    const nv = nivelPorSensacion(sensTemp(r));
                     if (nv === 'critico') cntCrit++;
                     else if (nv === 'preventivo') cntPrev++;
                 });
@@ -265,7 +265,7 @@
                     const regsZ = filtrados.filter(r => r.encargado === zona);
                     const tZ = regsZ.map(r => r.temp).filter(v => v !== null);
                     const hZ = regsZ.map(r => r.hum).filter(v => v !== null);
-                    const critZ = regsZ.filter(r => r.temp !== null && r.temp >= UMBRAL_TEMP_CRIT).length;
+                    const critZ = regsZ.filter(r => sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_CRIT).length;
 
                     let avesZ = '—', postZ = '—', javasZ = '—';
                     if (hayProd) {
@@ -520,10 +520,10 @@
 
                 const wsAlert = wb.addWorksheet('Alertas Climáticas', { views: [{ state: 'frozen', ySplit: 4 }] });
                 const incidencias = filtrados
-                    .filter(r => clasificarNivel(r.temp, r.hum) !== 'normal')
+                    .filter(r => nivelPorSensacion(sensTemp(r)) !== 'normal')
                     .sort((a, b) => {
-                        const sevA = clasificarNivel(a.temp, a.hum) === 'critico' ? 2 : 1;
-                        const sevB = clasificarNivel(b.temp, b.hum) === 'critico' ? 2 : 1;
+                        const sevA = nivelPorSensacion(sensTemp(a)) === 'critico' ? 2 : 1;
+                        const sevB = nivelPorSensacion(sensTemp(b)) === 'critico' ? 2 : 1;
                         return sevB - sevA || b.fecha.localeCompare(a.fecha) || b.hora.localeCompare(a.hora);
                     });
 
@@ -545,10 +545,10 @@
                     incidencias.forEach((r, idx) => {
                         const row = wsAlert.getRow(5 + idx);
                         row.height = 20;
-                        const nivel = clasificarNivel(r.temp, r.hum);
+                        const nivel = nivelPorSensacion(sensTemp(r));
                         const motivos = [];
-                        if (r.temp !== null && r.temp >= UMBRAL_TEMP_CRIT) motivos.push(`Temp. crítica (${r.temp.toFixed(1)}°C ≥ 26°C)`);
-                        else if (r.temp !== null && r.temp > UMBRAL_TEMP_PREV) motivos.push(`Temp. preventiva (${r.temp.toFixed(1)}°C > 23°C)`);
+                        if (sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_CRIT) motivos.push(`Temp. crítica (${r.temp.toFixed(1)}°C ≥ 26°C)`);
+                        else if (sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_PREV) motivos.push(`Temp. preventiva (${r.temp.toFixed(1)}°C > 23°C)`);
                         if (r.hum !== null && r.hum > UMBRAL_HUM_CRIT) motivos.push(`Humedad crítica (${r.hum}% > 80%)`);
                         else if (r.hum !== null && r.hum > UMBRAL_HUM_PREV) motivos.push(`Humedad preventiva (${r.hum}% > 72%)`);
 

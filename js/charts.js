@@ -170,7 +170,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     idxPorTiempo.set(tKey, bucket);
                 }
                 if (r.ext !== null) bucket.exts.push(r.ext);
-                if (r.temp !== null) bucket.temps.push(r.temp);
+                const sB = sensTemp(r); if (sB !== null) bucket.temps.push(sB);
                 if (r.hum !== null) bucket.hums.push(r.hum);
             });
 
@@ -381,15 +381,15 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                         r.galpon === g && r.fecha >= sem.inicio && r.fecha <= sem.fin
                     );
 
-                    const temps = regsClima.map(r => r.temp).filter(v => v !== null);
+                    const temps = regsClima.map(r => sensTemp(r)).filter(v => v !== null);
                     const exts = regsClima.map(r => r.ext).filter(v => v !== null);
                     const hums = regsClima.map(r => r.hum).filter(v => v !== null);
-                    const alertasCrit = regsClima.filter(r => r.temp !== null && r.temp >= UMBRAL_TEMP_CRIT).length;
+                    const alertasCrit = regsClima.filter(r => sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_CRIT).length;
 
                     const estadoPorHora = new Map();
                     regsClima.forEach(r => {
                         if (!r.fecha || !r.hora || r.temp === null) return;
-                        const tRef = r.exp !== null ? Math.max(r.temp, r.exp) : r.temp;
+                        const tRef = sensTemp(r);
                         const nivelH = tRef >= 28.0 ? 'critico' : (tRef >= 26.5 ? 'preventivo' : 'normal');
                         const claveH = `${r.fecha} ${r.hora.slice(0, 2)}`;
                         const prevH = estadoPorHora.get(claveH);
@@ -519,10 +519,10 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 `Agua: ${aguaProm !== null ? Math.round(aguaProm) + ' ml' : '—'} · Conv: ${convProm !== null ? convProm.toFixed(2) : '—'}`;
 
             const regsClimaPer = obtenerRegistrosClimaFiltrados(true);
-            const tempsC = regsClimaPer.map(r => r.temp).filter(v => v !== null);
+            const tempsC = regsClimaPer.map(r => sensTemp(r)).filter(v => v !== null);
             const extsC = regsClimaPer.map(r => r.ext).filter(v => v !== null);
             const humsC = regsClimaPer.map(r => r.hum).filter(v => v !== null);
-            const critC = regsClimaPer.filter(r => r.temp !== null && r.temp >= UMBRAL_TEMP_CRIT).length;
+            const critC = regsClimaPer.filter(r => sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_CRIT).length;
 
             const promTC = tempsC.length ? tempsC.reduce((a, b) => a + b, 0) / tempsC.length : null;
             const promEC = extsC.length ? extsC.reduce((a, b) => a + b, 0) / extsC.length : null;

@@ -332,13 +332,62 @@ function numVal(v) {
             }
         }
 
+        function exportarProduccionJson() {
+            const lotes = PRODUCCION_DATA.detalleLotes || [];
+            if (!lotes.length) {
+                alert('Primero carga un archivo Excel (.xlsx) con datos de producción para exportarlo.');
+                return;
+            }
+            const semsConExcel = new Set(lotes.map(d => d.numSem));
+            const semanasBase = (PRODUCCION_DATA.semanas || []).filter(s => semsConExcel.has(s.numSem));
+            const payload = {
+                generadoEn: new Date().toISOString(),
+                semanas: semanasBase,
+                detalleLotes: lotes
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'produccion.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        async function cargarProduccionCompartida() {
+            try {
+                const resp = await fetch(`data/produccion.json?t=${Date.now()}`, { cache: 'no-store' });
+                if (!resp.ok) return;
+                const compartido = await resp.json();
+                if (!compartido || !Array.isArray(compartido.detalleLotes) || !compartido.detalleLotes.length) return;
+
+                const lotesLocales = PRODUCCION_DATA.detalleLotes || [];
+                const maxSemComp = Math.max(...compartido.detalleLotes.map(d => d.numSem || 0));
+                const maxSemLocal = lotesLocales.length ? Math.max(...lotesLocales.map(d => d.numSem || 0)) : 0;
+
+                if (!lotesLocales.length || maxSemComp > maxSemLocal || compartido.detalleLotes.length > lotesLocales.length) {
+                    const semanas = Array.isArray(compartido.semanas) ? compartido.semanas : [];
+                    const consolidado = consolidarProduccionPorGalpon(semanas, compartido.detalleLotes);
+                    PRODUCCION_DATA = { semanas, consolidado, detalleLotes: compartido.detalleLotes };
+                    sincronizarSemanasConClima();
+                    actualizarUIProduccionCargada();
+                    if (vistaPrincipalActual === 'cruce') renderizarVistaCruce();
+                }
+            } catch (_) {
+                // Silencioso si aun no existe data/produccion.json o se abre en modo file://
+            }
+        }
+
         function restaurarProduccionDesdeStorage() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY_PROD);
-                if (!raw) return;
-                const parsed = JSON.parse(raw);
-                if (parsed && Array.isArray(parsed.semanas) && parsed.semanas.length) {
-                    PRODUCCION_DATA = parsed;
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.semanas) && parsed.semanas.length) {
+                        PRODUCCION_DATA = parsed;
+                    }
                 }
             } catch (e) {
                 console.warn('Error restaurando producción guardada:', e);
@@ -347,6 +396,7 @@ function numVal(v) {
             if (PRODUCCION_DATA.semanas.length) {
                 actualizarUIProduccionCargada();
             }
+            cargarProduccionCompartida();
         }
 
         function actualizarUIProduccionCargada() {
