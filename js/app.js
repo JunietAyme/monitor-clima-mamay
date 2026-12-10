@@ -365,12 +365,16 @@ function recargarDatosEnVivo() {
 
                 const dotClass = nivel === 'critico'
                     ? 'bg-apple-red'
-                    : (nivel === 'preventivo' ? 'bg-apple-orange' : 'bg-apple-green');
+                    : (nivel === 'preventivo'
+                        ? 'bg-apple-orange'
+                        : (nivel === 'sin_dato' ? 'bg-zinc-500' : 'bg-apple-green'));
                 const borderCard = nivel === 'critico'
                     ? 'border-apple-red/40 bg-apple-red/[0.04]'
                     : (nivel === 'preventivo'
                         ? 'border-apple-orange/35 bg-apple-orange/[0.03]'
-                        : 'border-black/[0.05] dark:border-white/[0.07] bg-black/[0.02] dark:bg-white/[0.03]');
+                        : (nivel === 'sin_dato'
+                            ? 'border-dashed border-black/[0.08] dark:border-white/[0.1] bg-black/[0.01] dark:bg-white/[0.015] opacity-75'
+                            : 'border-black/[0.05] dark:border-white/[0.07] bg-black/[0.02] dark:bg-white/[0.03]'));
                 const tempColor = tempVal !== null && tempVal >= UMBRAL_TEMP_CRIT
                     ? 'text-apple-red'
                     : (tempVal !== null && tempVal > UMBRAL_TEMP_PREV ? 'text-apple-orange' : '');
@@ -395,7 +399,7 @@ function recargarDatosEnVivo() {
                             </span>
                         </div>
                         <div class="text-[10px] font-mono text-apple-grayText tabular-nums mt-0.5">
-                            ${num === 2 ? 'En limpieza' : 'Sens. ' + (expVal !== null ? expVal.toFixed(1) + '°' : '—')}
+                            ${num === 2 ? 'En limpieza' : (nivel === 'sin_dato' ? 'Sin lectura / limpieza' : 'Sens. ' + (expVal !== null ? expVal.toFixed(1) + '°' : '—'))}
                         </div>
                     </div>
                 `;
@@ -405,23 +409,26 @@ function recargarDatosEnVivo() {
 
         function actualizarKPIsYTabla(filtrados, seleccionadosConectados) {
             const evalGalpones = seleccionadosConectados.filter(g => galponesEnLinea.has(g) && (!excluirGalponesLimpieza || obtenerNumGalpon(g) !== 2));
-            let opt = 0, prev = 0, crit = 0;
+            let opt = 0, prev = 0, crit = 0, sinDato = 0;
             evalGalpones.forEach(g => {
                 const regs = filtrados.filter(r => r.galpon === g);
                 if (!regs.length) return;
                 const ult = regs[regs.length - 1];
                 const nivel = clasificarNivel(ult.temp, ult.hum);
+                if (nivel === 'sin_dato') { sinDato++; return; }
                 if (nivel === 'critico') crit++;
                 else if (nivel === 'preventivo') prev++;
                 else opt++;
             });
 
+            const activosConLectura = evalGalpones.length - sinDato;
             document.getElementById('kpi-estado-resumen').textContent = `${opt} Óptimos`;
             const partesEstado = [];
             if (crit > 0) partesEstado.push(`${crit} crítico${crit > 1 ? 's' : ''}`);
             if (prev > 0) partesEstado.push(`${prev} preventivo${prev > 1 ? 's' : ''}`);
+            if (sinDato > 0) partesEstado.push(`${sinDato} sin lectura`);
             document.getElementById('kpi-estado-detalle').textContent =
-                partesEstado.length ? `${partesEstado.join(' · ')} (G02 excl.)` : `De ${evalGalpones.length} galpones operativos`;
+                partesEstado.length ? `${partesEstado.join(' · ')} (G02 excl.)` : `De ${activosConLectura} galpones con lectura`;
 
             const filtradosOperativos = excluirGalponesLimpieza
                 ? filtrados.filter(r => obtenerNumGalpon(r.galpon) !== 2)

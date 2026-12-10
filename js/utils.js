@@ -57,6 +57,7 @@ const UMBRAL_TEMP_PREV = 23.0;
         }
 
         function clasificarNivel(temp, hum) {
+            if (temp === null && hum === null) return 'sin_dato';
             const critico = (temp !== null && temp >= UMBRAL_TEMP_CRIT) || (hum !== null && hum > UMBRAL_HUM_CRIT);
             if (critico) return 'critico';
             const preventivo = (temp !== null && temp > UMBRAL_TEMP_PREV) || (hum !== null && hum > UMBRAL_HUM_PREV);

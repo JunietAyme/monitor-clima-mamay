@@ -45,6 +45,7 @@ class TestMonitorClima(unittest.TestCase):
         self.assertIn("galponesEnLinea", js_todo)
         self.assertIn("function escapeHtml", js_todo)
         self.assertIn("idxGalponTiempo", js_todo)
+        self.assertIn("sin_dato", js_todo)
 
     def test_clasificar_estado_umbrales(self):
         estado_norm, _ = mm.clasificar_estado(23.0, 72.0, 23.0)
