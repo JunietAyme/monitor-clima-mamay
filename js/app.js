@@ -224,6 +224,10 @@ function recargarDatosEnVivo() {
                 }
             } else {
                 poblarSelectorDias(selectMes.value, false);
+                if (typeof sincronizarSemanasConClima === 'function') {
+                    sincronizarSemanasConClima();
+                    actualizarUIProduccionCargada();
+                }
             }
 
             renderPills();

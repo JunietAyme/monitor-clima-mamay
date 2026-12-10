@@ -147,6 +147,7 @@ function numVal(v) {
                 const consolidado = consolidarProduccionPorGalpon(semanas, detalleLotes);
 
                 PRODUCCION_DATA = { semanas, consolidado, detalleLotes };
+                sincronizarSemanasConClima();
                 try {
                     localStorage.setItem(STORAGE_KEY_PROD, JSON.stringify(PRODUCCION_DATA));
                 } catch (e) {
@@ -281,6 +282,56 @@ function numVal(v) {
             return resultado;
         }
 
+        function calcularNumSemanaOperativa(fechaIso, anio = 2026) {
+            const [y, m, d] = fechaIso.split('-').map(Number);
+            const fechaUtc = Date.UTC(y, m - 1, d);
+            const ene1 = new Date(Date.UTC(anio, 0, 1));
+            const diaSem = ene1.getUTCDay();
+            const offsetSab = (6 - diaSem + 7) % 7;
+            const primerSabado = Date.UTC(anio, 0, 1 + offsetSab);
+            const diffDias = Math.floor((fechaUtc - primerSabado) / 86400000);
+            return diffDias < 0 ? 1 : Math.floor(diffDias / 7) + 1;
+        }
+
+        function sincronizarSemanasConClima() {
+            const registros = window.REGISTROS_GLOBALES || [];
+            if (!registros.length && !PRODUCCION_DATA.semanas.length) return;
+
+            let minFecha = null;
+            let maxFecha = null;
+            registros.forEach(r => {
+                if (!r.fecha) return;
+                if (!minFecha || r.fecha < minFecha) minFecha = r.fecha;
+                if (!maxFecha || r.fecha > maxFecha) maxFecha = r.fecha;
+            });
+
+            const hoyIso = new Date().toISOString().slice(0, 10);
+            if (!maxFecha || hoyIso > maxFecha) maxFecha = hoyIso;
+            const anioRef = parseInt(maxFecha.slice(0, 4), 10) || 2026;
+
+            const semanasMap = new Map();
+            PRODUCCION_DATA.semanas.forEach(s => semanasMap.set(s.numSem, s));
+
+            const semMax = calcularNumSemanaOperativa(maxFecha, anioRef);
+            const semMin = semanasMap.size
+                ? Math.min(...semanasMap.keys())
+                : (minFecha ? calcularNumSemanaOperativa(minFecha, anioRef) : semMax);
+
+            let huboNuevas = false;
+            for (let num = semMin; num <= semMax; num++) {
+                if (!semanasMap.has(num)) {
+                    semanasMap.set(num, obtenerRangoSemanaOperativa(num, anioRef));
+                    huboNuevas = true;
+                }
+            }
+
+            if (huboNuevas || !PRODUCCION_DATA.consolidado.length) {
+                const semanasOrdenadas = Array.from(semanasMap.values()).sort((a, b) => a.numSem - b.numSem);
+                PRODUCCION_DATA.semanas = semanasOrdenadas;
+                PRODUCCION_DATA.consolidado = consolidarProduccionPorGalpon(semanasOrdenadas, PRODUCCION_DATA.detalleLotes || []);
+            }
+        }
+
         function restaurarProduccionDesdeStorage() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY_PROD);
@@ -288,10 +339,13 @@ function numVal(v) {
                 const parsed = JSON.parse(raw);
                 if (parsed && Array.isArray(parsed.semanas) && parsed.semanas.length) {
                     PRODUCCION_DATA = parsed;
-                    actualizarUIProduccionCargada();
                 }
             } catch (e) {
                 console.warn('Error restaurando producción guardada:', e);
+            }
+            sincronizarSemanasConClima();
+            if (PRODUCCION_DATA.semanas.length) {
+                actualizarUIProduccionCargada();
             }
         }
 
@@ -312,8 +366,20 @@ function numVal(v) {
                 const primera = sems[0].etiqueta;
                 const ultima = sems[sems.length - 1].etiqueta;
                 const rangoStr = sems.length === 1 ? primera : `${primera}–${ultima}`;
-                document.getElementById('lbl-estado-prod').textContent = rangoStr;
+                const semsConExcel = new Set((PRODUCCION_DATA.detalleLotes || []).map(d => d.numSem));
+                const excelStr = semsConExcel.size
+                    ? `SEM ${String(Math.min(...semsConExcel)).padStart(2, '0')}–${String(Math.max(...semsConExcel)).padStart(2, '0')}`
+                    : 'Sin Excel';
+                document.getElementById('lbl-estado-prod').textContent = 'Subir Excel';
+                const btnSubir = document.getElementById('btn-subir-prod');
+                if (btnSubir) btnSubir.title = `Subir o actualizar Excel semanal (Cargado: ${excelStr})`;
                 document.getElementById('badge-tab-semanas').textContent = rangoStr;
+                const lblExcelInfo = document.getElementById('lbl-excel-cargado-info');
+                if (lblExcelInfo) {
+                    lblExcelInfo.textContent = semsConExcel.size
+                        ? `Datos productivos cargados: ${excelStr} · Semanas climáticas activas hasta ${ultima}`
+                        : `Solo telemetría climática (${rangoStr}) · Sube tu Excel para cruzar postura`;
+                }
 
                 if (prevVal && sems.some(s => String(s.numSem) === prevVal)) {
                     selectSem.value = prevVal;

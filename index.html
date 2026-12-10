@@ -365,8 +365,23 @@
                 </div>
             </section>
 
-            <!-- Contenido activo cuando hay Excel cargado -->
+            <!-- Contenido activo cuando hay Excel cargado o semanas climáticas -->
             <div id="cruce-contenido-activo" class="hidden space-y-5">
+
+                <!-- Barra de gestión del Excel semanal -->
+                <div class="apple-card rounded-[20px] bg-apple-lightCard dark:bg-apple-darkCard border border-black/[0.05] dark:border-white/[0.08] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-2 text-xs text-apple-grayText">
+                        <span class="w-2 h-2 rounded-full bg-apple-orange shrink-0"></span>
+                        <span id="lbl-excel-cargado-info">Semanas operativas (Sábado → Viernes)</span>
+                    </div>
+                    <button type="button" onclick="document.getElementById('input-excel-prod').click()"
+                        class="self-start sm:self-auto px-3.5 py-1.5 rounded-full bg-apple-orange text-black text-xs font-semibold hover:opacity-90 transition active:scale-95 flex items-center gap-1.5 shrink-0">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+                        </svg>
+                        <span>Cargar / Actualizar Excel (.xlsx)</span>
+                    </button>
+                </div>
 
                 <!-- DOS BLOQUES SEPARADOS Y LIMPIOS (PRODUCCIÓN vs. CLIMA) -->
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
