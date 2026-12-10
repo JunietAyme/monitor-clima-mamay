@@ -1,0 +1,502 @@
+function recargarDatosEnVivo() {
+            const icono = document.getElementById('icono-actualizar');
+            if (icono) icono.classList.add('rotate-180');
+
+            ['script-manifest', 'script-datos-vivo'].forEach(id => {
+                const prev = document.getElementById(id);
+                if (prev) prev.remove();
+            });
+
+            const t = Date.now();
+            const sManifest = document.createElement('script');
+            sManifest.id = 'script-manifest';
+            sManifest.src = `data/manifest.js?t=${t}`;
+
+            const sReciente = document.createElement('script');
+            sReciente.id = 'script-datos-vivo';
+            sReciente.src = `data/reciente.js?t=${t}`;
+            sReciente.onload = sReciente.onerror = () => {
+                cargarDatos();
+                setTimeout(() => { if (icono) icono.classList.remove('rotate-180'); }, 350);
+            };
+
+            document.body.appendChild(sManifest);
+            document.body.appendChild(sReciente);
+        }
+
+        function cambiarTipoGrafico(tipo) {
+            tipoGraficoActual = tipo;
+            ['lineas', 'banda', 'barras'].forEach(t => {
+                const btn = document.getElementById(`btn-chart-${t}`);
+                if (!btn) return;
+                if (t === tipo) {
+                    btn.classList.remove('text-apple-grayText', 'font-medium');
+                    btn.classList.add('bg-white', 'dark:bg-[#3A3A3C]', 'text-zinc-900', 'dark:text-white', 'shadow-sm', 'font-semibold');
+                } else {
+                    btn.classList.remove('bg-white', 'dark:bg-[#3A3A3C]', 'text-zinc-900', 'dark:text-white', 'shadow-sm', 'font-semibold');
+                    btn.classList.add('text-apple-grayText', 'font-medium');
+                }
+            });
+
+            const textos = {
+                lineas: {
+                    sub: 'Curvas individuales por galpón + Exterior de referencia',
+                    t: 'Evolución individual vs. Exterior (°C)',
+                    h: 'Evolución individual por galpón (%)'
+                },
+                banda: {
+                    sub: 'Promedio del grupo, rango Min/Max y referencia Exterior en el tiempo',
+                    t: 'Grupo interior vs. Exterior promedio (°C)',
+                    h: 'Promedio y rango Min/Max (%)'
+                },
+                barras: {
+                    sub: 'Comparativa puntual de la última lectura por galpón',
+                    t: 'Última lectura por galpón (°C)',
+                    h: 'Última lectura por galpón (%)'
+                }
+            };
+
+            document.getElementById('subtitulo-tipo-grafico').textContent = textos[tipo].sub;
+            document.getElementById('desc-chart-temp').textContent = textos[tipo].t;
+            document.getElementById('desc-chart-hum').textContent = textos[tipo].h;
+
+            aplicarFiltros();
+        }
+
+        function actualizarEstadoBotonesPreset() {
+            const activosArr = Array.from(galponesActivos);
+            const numsActivos = activosArr.map(obtenerNumGalpon);
+
+            const mapa = {
+                todos: activosArr.length === CATALOGO_GALPONES.length,
+                Arias: activosArr.length === 9 && numsActivos.every(n => n >= 1 && n <= 9),
+                Castillo: activosArr.length === 9 && numsActivos.every(n => n >= 10 && n <= 18)
+            };
+
+            Object.keys(mapa).forEach(key => {
+                const btn = document.getElementById(`btn-preset-${key}`);
+                if (!btn) return;
+                if (mapa[key]) {
+                    btn.classList.remove('text-apple-grayText', 'font-medium');
+                    btn.classList.add('bg-white', 'dark:bg-[#3A3A3C]', 'text-zinc-900', 'dark:text-white', 'shadow-sm', 'font-semibold');
+                } else {
+                    btn.classList.remove('bg-white', 'dark:bg-[#3A3A3C]', 'text-zinc-900', 'dark:text-white', 'shadow-sm', 'font-semibold');
+                    btn.classList.add('text-apple-grayText', 'font-medium');
+                }
+            });
+        }
+
+        function aplicarPreset(tipo) {
+            galponesActivos.clear();
+            if (tipo === 'todos') {
+                CATALOGO_GALPONES.forEach(g => galponesActivos.add(g));
+            } else if (tipo === 'Arias') {
+                CATALOGO_GALPONES.forEach(g => {
+                    const n = obtenerNumGalpon(g);
+                    if (n >= 1 && n <= 9) galponesActivos.add(g);
+                });
+            } else if (tipo === 'Castillo') {
+                CATALOGO_GALPONES.forEach(g => {
+                    const n = obtenerNumGalpon(g);
+                    if (n >= 10 && n <= 18) galponesActivos.add(g);
+                });
+            }
+            renderPills();
+            aplicarFiltros();
+        }
+
+        function poblarSelectorDias(mesSeleccionado, seleccionarUltimoDia = false) {
+            if (!window.REGISTROS_GLOBALES) return;
+            const selectDia = document.getElementById('filtro-dia');
+            const diaPrevio = selectDia.value;
+
+            const diasSet = new Set();
+            window.REGISTROS_GLOBALES.forEach(r => {
+                if (!r.fecha) return;
+                if (mesSeleccionado === 'todos' || r.fecha.startsWith(mesSeleccionado)) {
+                    diasSet.add(r.fecha);
+                }
+            });
+
+            const diasOrdenados = Array.from(diasSet).sort().reverse();
+            selectDia.innerHTML = '<option value="todos">Todos los días</option>';
+            diasOrdenados.forEach((d, idx) => {
+                const opt = document.createElement('option');
+                opt.value = d;
+                opt.textContent = idx === 0 ? `${formatearFechaCorta(d)} (Último)` : formatearFechaCorta(d);
+                selectDia.appendChild(opt);
+            });
+
+            if (seleccionarUltimoDia && diasOrdenados.length > 0) {
+                selectDia.value = diasOrdenados[0];
+            } else if (diasSet.has(diaPrevio)) {
+                selectDia.value = diaPrevio;
+            }
+        }
+
+        async function alCambiarMes() {
+            const mes = document.getElementById('filtro-mes').value;
+            document.getElementById('filtro-semana').value = 'todas';
+            actualizarEtiquetaRangoActivo();
+
+            if (mes === 'todos') {
+                await asegurarMesesDisponibles(window.MAMAY_MANIFEST?.meses || []);
+            } else {
+                await asegurarMesesDisponibles([mes]);
+            }
+
+            poblarSelectorDias(mes, false);
+            aplicarFiltros();
+        }
+
+        function cargarDatos() {
+            const fuente = window.DATOS_MAMAY_RECIENTE || window.DATOS_MAMAY_AUTO;
+            if (!fuente) {
+                document.getElementById('lbl-actualizado').innerText = "Sin datos";
+                return;
+            }
+
+            const actualizadoStr = window.MAMAY_MANIFEST?.actualizado || fuente.actualizado;
+            const horaAct = actualizadoStr ? actualizadoStr.split(' ').pop().slice(0, 5) : 'En línea';
+            document.getElementById('lbl-actualizado').innerText = horaAct;
+
+            fusionarRegistrosSinDuplicados(fuente.registros || []);
+            const registros = window.REGISTROS_GLOBALES || [];
+
+            const mesesSet = new Set(window.MAMAY_MANIFEST?.meses || []);
+            galponesConDatos = new Set();
+            galponesEnLinea = new Set();
+            let ultimaFechaGlobal = '';
+
+            registros.forEach(r => {
+                if (r.fecha) {
+                    mesesSet.add(r.fecha.substring(0, 7));
+                    if (r.fecha > ultimaFechaGlobal) ultimaFechaGlobal = r.fecha;
+                }
+                if (r.galpon) galponesConDatos.add(r.galpon);
+            });
+
+            registros.forEach(r => {
+                if (r.fecha === ultimaFechaGlobal && r.galpon) {
+                    galponesEnLinea.add(r.galpon);
+                }
+            });
+
+            const enLineaOperativos = Array.from(galponesEnLinea).filter(g => obtenerNumGalpon(g) !== 2).length;
+            document.getElementById('lbl-subtitulo-header').textContent =
+                `Telemetría · ${galponesEnLinea.size} en línea (${enLineaOperativos} prod.) / ${TOTAL_GALPONES_GRANJA} galpones`;
+
+            const selectMes = document.getElementById('filtro-mes');
+            const mesPrevio = selectMes.value;
+            selectMes.innerHTML = '<option value="todos">Todos los meses</option>';
+            Array.from(mesesSet).sort().reverse().forEach(m => {
+                const opt = document.createElement('option');
+                opt.value = m;
+                opt.textContent = m;
+                selectMes.appendChild(opt);
+            });
+            if (mesesSet.has(mesPrevio)) selectMes.value = mesPrevio;
+
+            if (!inicializado) {
+                inicializado = true;
+                CATALOGO_GALPONES.forEach(g => galponesActivos.add(g));
+                poblarSelectorDias(selectMes.value, true);
+                restaurarProduccionDesdeStorage();
+
+                const params = new URLSearchParams(window.location.search);
+                const zonaParam = (params.get('zona') || '').toLowerCase();
+                const galponParam = params.get('galpon');
+
+                if (zonaParam === 'arias') aplicarPreset('Arias');
+                else if (zonaParam === 'castillo') aplicarPreset('Castillo');
+
+                if (galponParam) {
+                    const numObj = obtenerNumGalpon(galponParam);
+                    const encontrado = CATALOGO_GALPONES.find(g => obtenerNumGalpon(g) === numObj && galponesConDatos.has(g));
+                    if (encontrado) setTimeout(() => abrirModalGalpon(encontrado), 150);
+                }
+            } else {
+                poblarSelectorDias(selectMes.value, false);
+            }
+
+            renderPills();
+            cambiarTipoGrafico(tipoGraficoActual);
+            if (galponModalActual) renderizarContenidoModal(galponModalActual);
+        }
+
+        function renderPills() {
+            const container = document.getElementById('selector-galpones');
+            container.innerHTML = '';
+
+            CATALOGO_GALPONES.forEach(g => {
+                const activo = galponesActivos.has(g);
+                const enLinea = galponesEnLinea.has(g);
+                const tieneHistorico = galponesConDatos.has(g);
+                const num = obtenerNumGalpon(g);
+                const numCorto = g.replace('Galpón ', 'G');
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => toggleGalpon(g);
+
+                if (!enLinea) {
+                    btn.className = activo
+                        ? 'py-1.5 rounded-xl text-xs font-medium transition-all duration-150 border border-dashed border-zinc-400/50 dark:border-white/20 bg-black/[0.02] dark:bg-white/[0.02] text-zinc-400 dark:text-zinc-500 active:scale-95'
+                        : 'py-1.5 rounded-xl text-xs font-medium transition-all duration-150 border border-dashed border-black/[0.05] dark:border-white/[0.06] text-zinc-400/60 dark:text-zinc-600 active:scale-95';
+                    btn.title = tieneHistorico ? `${g} (Sin telemetría en vivo · solo histórico)` : `${g} (Pendiente de conexión BFN)`;
+                } else {
+                    btn.className = activo
+                        ? 'py-1.5 rounded-xl text-xs font-semibold transition-all duration-150 border border-apple-orange/50 bg-apple-orangeLight/15 dark:bg-apple-orange/20 text-apple-orangeLight dark:text-apple-orange active:scale-95'
+                        : 'py-1.5 rounded-xl text-xs font-medium transition-all duration-150 border border-black/[0.05] dark:border-white/[0.06] bg-black/[0.03] dark:bg-white/[0.04] text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 active:scale-95';
+                    btn.title = num === 2 ? `${g} (En limpieza)` : g;
+                }
+                btn.textContent = numCorto;
+                container.appendChild(btn);
+            });
+
+            const activosEnLinea = Array.from(galponesActivos).filter(g => galponesEnLinea.has(g)).length;
+            document.getElementById('hint-modo').textContent = `${activosEnLinea} en línea`;
+            actualizarEstadoBotonesPreset();
+        }
+
+        function toggleGalpon(g) {
+            if (galponesActivos.has(g)) galponesActivos.delete(g);
+            else galponesActivos.add(g);
+            renderPills();
+            aplicarFiltros();
+        }
+
+        function obtenerRegistrosClimaFiltrados(usarRangoSemana = false) {
+            if (!window.REGISTROS_GLOBALES) return [];
+            const registros = window.REGISTROS_GLOBALES;
+            const semFiltro = document.getElementById('filtro-semana').value;
+            const mesFiltro = document.getElementById('filtro-mes').value;
+            const diaFiltro = document.getElementById('filtro-dia').value;
+            const seleccionadosConectados = CATALOGO_GALPONES.filter(g => galponesActivos.has(g) && galponesConDatos.has(g));
+
+            const objSem = semFiltro !== 'todas'
+                ? PRODUCCION_DATA.semanas.find(s => String(s.numSem) === semFiltro)
+                : null;
+
+            return registros.filter(r => {
+                if (!seleccionadosConectados.includes(r.galpon)) return false;
+                if (usarRangoSemana) {
+                    if (objSem) return r.fecha >= objSem.inicio && r.fecha <= objSem.fin;
+                    if (PRODUCCION_DATA.semanas.length) {
+                        const minF = PRODUCCION_DATA.semanas[0].inicio;
+                        const maxF = PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1].fin;
+                        return r.fecha >= minF && r.fecha <= maxF;
+                    }
+                    return true;
+                }
+                if (objSem && diaFiltro === 'todos' && mesFiltro === 'todos') {
+                    return r.fecha >= objSem.inicio && r.fecha <= objSem.fin;
+                }
+                const coincideMes = (mesFiltro === 'todos' || (r.fecha && r.fecha.startsWith(mesFiltro)));
+                const coincideDia = (diaFiltro === 'todos' || r.fecha === diaFiltro);
+                return coincideMes && coincideDia;
+            });
+        }
+
+        function aplicarFiltros() {
+            if (!window.REGISTROS_GLOBALES) return;
+            const mesFiltro = document.getElementById('filtro-mes').value;
+            const diaFiltro = document.getElementById('filtro-dia').value;
+            const semFiltro = document.getElementById('filtro-semana').value;
+
+            const seleccionadosTodos = CATALOGO_GALPONES.filter(g => galponesActivos.has(g));
+            const seleccionadosConectados = seleccionadosTodos.filter(g => galponesConDatos.has(g));
+            const filtrados = obtenerRegistrosClimaFiltrados(false);
+
+            const objSem = semFiltro !== 'todas'
+                ? PRODUCCION_DATA.semanas.find(s => String(s.numSem) === semFiltro)
+                : null;
+
+            const etiquetaPeriodo = diaFiltro !== 'todos'
+                ? `Jornada ${formatearFechaCorta(diaFiltro)}`
+                : (objSem ? `${objSem.etiqueta} (${objSem.textoRango})` : (mesFiltro !== 'todos' ? `Mes ${mesFiltro}` : 'Todo el historial'));
+
+            document.getElementById('subtitulo-grid-galpones').textContent =
+                `${etiquetaPeriodo} · Toca un galpón activo para ver su perfil completo`;
+
+            actualizarKPIsYTabla(filtrados, seleccionadosConectados);
+            renderizarResumenGalpones(filtrados, seleccionadosTodos);
+            renderizarGraficos(filtrados, seleccionadosConectados);
+
+            if (vistaPrincipalActual === 'cruce') {
+                renderizarVistaCruce();
+            }
+        }
+
+        function renderizarResumenGalpones(filtrados, seleccionadosTodos) {
+            const grid = document.getElementById('grid-resumen-galpones');
+            grid.innerHTML = '';
+
+            seleccionadosTodos.forEach(g => {
+                const enLinea = galponesEnLinea.has(g);
+                const tieneHistorico = galponesConDatos.has(g);
+                const num = obtenerNumGalpon(g);
+                const numCorto = g.replace('Galpón ', 'G');
+                const zona = num <= 9 ? 'Arias' : 'Castillo';
+
+                if (!enLinea) {
+                    const card = document.createElement('div');
+                    card.className = 'rounded-2xl border border-dashed border-black/[0.08] dark:border-white/[0.1] bg-black/[0.01] dark:bg-white/[0.015] p-3 flex flex-col justify-between opacity-65';
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between w-full">
+                            <span class="text-xs font-bold tracking-tight text-zinc-500">${numCorto} · <span class="font-normal text-[10px]">${zona}</span></span>
+                            <span class="w-2 h-2 rounded-full bg-zinc-500"></span>
+                        </div>
+                        <div class="mt-2.5">
+                            <div class="text-xs font-medium text-apple-grayText">${tieneHistorico ? 'Fuera de línea' : 'Sin enlace BFN'}</div>
+                            <div class="text-[10px] text-zinc-500 mt-0.5">${num === 18 ? 'Sin métricas aún' : (tieneHistorico ? 'Solo historial antiguo' : 'Pendiente red')}</div>
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                    return;
+                }
+
+                const regsGalpon = filtrados.filter(r => r.galpon === g);
+                const ultimo = regsGalpon.length ? regsGalpon[regsGalpon.length - 1] : null;
+
+                const tempVal = ultimo && ultimo.temp !== null ? ultimo.temp : null;
+                const expVal = ultimo && ultimo.exp !== null ? ultimo.exp : null;
+                const humVal = ultimo && ultimo.hum !== null ? ultimo.hum : null;
+                const nivel = clasificarNivel(tempVal, humVal);
+
+                const dotClass = nivel === 'critico'
+                    ? 'bg-apple-red'
+                    : (nivel === 'preventivo' ? 'bg-apple-orange' : 'bg-apple-green');
+                const borderCard = nivel === 'critico'
+                    ? 'border-apple-red/40 bg-apple-red/[0.04]'
+                    : (nivel === 'preventivo'
+                        ? 'border-apple-orange/35 bg-apple-orange/[0.03]'
+                        : 'border-black/[0.05] dark:border-white/[0.07] bg-black/[0.02] dark:bg-white/[0.03]');
+                const tempColor = tempVal !== null && tempVal >= UMBRAL_TEMP_CRIT
+                    ? 'text-apple-red'
+                    : (tempVal !== null && tempVal > UMBRAL_TEMP_PREV ? 'text-apple-orange' : '');
+
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.onclick = () => abrirModalGalpon(g);
+                card.className = `text-left rounded-2xl border ${borderCard} hover:bg-black/[0.05] dark:hover:bg-white/[0.07] p-3 transition active:scale-95 flex flex-col justify-between`;
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between w-full">
+                        <span class="text-xs font-bold tracking-tight">${numCorto} <span class="font-normal text-[10px] text-apple-grayText">${zona}</span></span>
+                        <span class="w-2 h-2 rounded-full ${dotClass}"></span>
+                    </div>
+                    <div class="mt-2">
+                        <div class="flex items-baseline justify-between gap-1">
+                            <span class="text-base font-semibold font-mono tabular-nums ${tempColor}">
+                                ${tempVal !== null ? tempVal.toFixed(1) + '°' : '—'}
+                            </span>
+                            <span class="text-[11px] font-mono text-apple-blue tabular-nums">
+                                ${humVal !== null ? humVal + '%' : '—'}
+                            </span>
+                        </div>
+                        <div class="text-[10px] font-mono text-apple-grayText tabular-nums mt-0.5">
+                            ${num === 2 ? 'En limpieza' : 'Sens. ' + (expVal !== null ? expVal.toFixed(1) + '°' : '—')}
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function actualizarKPIsYTabla(filtrados, seleccionadosConectados) {
+            const evalGalpones = seleccionadosConectados.filter(g => galponesEnLinea.has(g) && (!excluirGalponesLimpieza || obtenerNumGalpon(g) !== 2));
+            let opt = 0, prev = 0, crit = 0;
+            evalGalpones.forEach(g => {
+                const regs = filtrados.filter(r => r.galpon === g);
+                if (!regs.length) return;
+                const ult = regs[regs.length - 1];
+                const nivel = clasificarNivel(ult.temp, ult.hum);
+                if (nivel === 'critico') crit++;
+                else if (nivel === 'preventivo') prev++;
+                else opt++;
+            });
+
+            document.getElementById('kpi-estado-resumen').textContent = `${opt} Óptimos`;
+            const partesEstado = [];
+            if (crit > 0) partesEstado.push(`${crit} crítico${crit > 1 ? 's' : ''}`);
+            if (prev > 0) partesEstado.push(`${prev} preventivo${prev > 1 ? 's' : ''}`);
+            document.getElementById('kpi-estado-detalle').textContent =
+                partesEstado.length ? `${partesEstado.join(' · ')} (G02 excl.)` : `De ${evalGalpones.length} galpones operativos`;
+
+            const filtradosOperativos = excluirGalponesLimpieza
+                ? filtrados.filter(r => obtenerNumGalpon(r.galpon) !== 2)
+                : filtrados;
+
+            let sumaTemp = 0, countTemp = 0, maxTempObj = null;
+            let sumaExt = 0, countExt = 0;
+            let sumaHum = 0, countHum = 0, maxHumObj = null;
+
+            filtradosOperativos.forEach(r => {
+                if (r.temp !== null) {
+                    sumaTemp += r.temp;
+                    countTemp++;
+                    if (!maxTempObj || r.temp > maxTempObj.temp) maxTempObj = r;
+                }
+                if (r.ext !== null) {
+                    sumaExt += r.ext;
+                    countExt++;
+                }
+                if (r.hum !== null) {
+                    sumaHum += r.hum;
+                    countHum++;
+                    if (!maxHumObj || r.hum > maxHumObj.hum) maxHumObj = r;
+                }
+            });
+
+            const promT = countTemp > 0 ? (sumaTemp / countTemp) : null;
+            const promE = countExt > 0 ? (sumaExt / countExt) : null;
+
+            document.getElementById('kpi-temp-prom').textContent = promT !== null ? promT.toFixed(1) + "°" : "—";
+            document.getElementById('kpi-temp-pico').textContent = maxTempObj
+                ? `Pico: ${maxTempObj.temp.toFixed(1)}°C (${maxTempObj.galpon.replace('Galpón ', 'G')} · ${maxTempObj.hora.slice(0, 5)})`
+                : 'Sin registros';
+
+            document.getElementById('kpi-ext-prom').textContent = promE !== null ? promE.toFixed(1) + "°" : "—";
+            if (promT !== null && promE !== null) {
+                const diff = promT - promE;
+                const signo = diff >= 0 ? '+' : '';
+                document.getElementById('kpi-delta-termico').textContent = `${signo}${diff.toFixed(1)}°C vs. interior`;
+            } else {
+                document.getElementById('kpi-delta-termico').textContent = 'Referencia ambiental';
+            }
+
+            document.getElementById('kpi-hum-prom').textContent = countHum > 0 ? Math.round(sumaHum / countHum) + "%" : "—";
+            document.getElementById('kpi-hum-pico').textContent = maxHumObj
+                ? `Pico: ${maxHumObj.hum}% (${maxHumObj.galpon.replace('Galpón ', 'G')} · ${maxHumObj.hora.slice(0, 5)})`
+                : 'Sin registros';
+
+            document.getElementById('subtitulo-tabla').textContent =
+                `Mostrando últimas ${Math.min(60, filtrados.length)} de ${filtrados.length.toLocaleString()} lecturas · Toca una fila para detalle`;
+
+            const tbody = document.getElementById('tabla-datos');
+            tbody.innerHTML = '';
+
+            filtrados.slice(-60).reverse().forEach(r => {
+                const tr = document.createElement('tr');
+                tr.onclick = () => abrirModalGalpon(r.galpon);
+                tr.className = "cursor-pointer hover:bg-black/[0.03] dark:hover:bg-white/[0.05] transition-colors";
+
+                const claseT = r.temp !== null && r.temp >= UMBRAL_TEMP_CRIT
+                    ? 'text-apple-red font-bold'
+                    : (r.temp !== null && r.temp > UMBRAL_TEMP_PREV ? 'text-apple-orange font-semibold' : '');
+                const claseH = r.hum !== null && r.hum > UMBRAL_HUM_CRIT
+                    ? 'text-apple-red font-bold'
+                    : (r.hum !== null && r.hum > UMBRAL_HUM_PREV ? 'text-apple-orange font-semibold' : '');
+
+                tr.innerHTML = `
+                    <td class="py-3 px-4 sm:px-6 font-mono text-[11px] text-apple-grayText">${escapeHtml(r.fecha)} · ${escapeHtml(r.hora.slice(0, 5))}</td>
+                    <td class="py-3 px-3 sm:px-4 text-zinc-600 dark:text-zinc-400">${escapeHtml(r.encargado)}</td>
+                    <td class="py-3 px-3 sm:px-4 font-semibold">${escapeHtml(r.galpon)}</td>
+                    <td class="py-3 px-3 sm:px-4 text-right font-mono font-medium tabular-nums ${claseT}">${r.temp !== null ? r.temp.toFixed(1) + '°C' : '—'}</td>
+                    <td class="py-3 px-3 sm:px-4 text-right font-mono text-apple-grayText tabular-nums">${r.ext !== null ? r.ext.toFixed(1) + '°C' : '—'}</td>
+                    <td class="py-3 px-3 sm:px-4 text-right font-mono font-medium tabular-nums ${claseH}">${r.hum !== null ? r.hum + '%' : '—'}</td>
+                    <td class="py-3 px-4 sm:px-6 text-right font-mono text-apple-grayText tabular-nums">${r.exp !== null ? r.exp.toFixed(1) + '°C' : '—'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
