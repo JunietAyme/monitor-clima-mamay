@@ -106,12 +106,12 @@
                         cell.value = nivel === 'limpieza' ? 'EN LIMPIEZA' : 'PREVENTIVO';
                         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: C_AMBER_BG } };
                         cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: C_AMBER_TXT } };
-                    } else if (nivel === 'sin_enlace' || nivel === 'sin_metricas' || nivel === 'venta') {
-                        cell.value = nivel === 'venta' ? 'EN VENTA' : (nivel === 'sin_metricas' ? 'SIN MÉTRICAS' : 'SIN ENLACE BFN');
+                    } else if (nivel === 'sin_enlace' || nivel === 'sin_metricas' || nivel === 'venta' || nivel === 'sin_dato') {
+                        cell.value = nivel === 'venta' ? 'EN VENTA' : (nivel === 'sin_metricas' ? 'SIN MÉTRICAS' : (nivel === 'sin_dato' ? 'SIN DATOS' : 'SIN ENLACE BFN'));
                         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: C_GRAY_BG } };
                         cell.font = { name: 'Calibri', size: 9, italic: true, color: { argb: C_GRAY_TXT } };
                     } else {
-                        cell.value = 'ÓPTIMO / ACTIVO';
+                        cell.value = nivel === 'optimo_sin_prod' ? 'ÓPTIMO (SIN PROD.)' : 'ÓPTIMO / ACTIVO';
                         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: C_GREEN_BG } };
                         cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: C_GREEN_TXT } };
                     }
@@ -452,7 +452,17 @@
                             if (idx % 2 === 1) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: C_ZEBRA } };
                             c.alignment = { vertical: 'middle', horizontal: 'center' };
 
-                            if (cIdx === 4) aplicarBadgeEstado(c, f.estadoOperativo);
+                            if (cIdx === 4) {
+                                let estadoExcel = f.estadoOperativo;
+                                const sinClima = !f.horasMonitoreadas || f.horasMonitoreadas <= 0;
+                                const sinAves = !f.avesActual || f.avesActual <= 0;
+                                const estadosFijos = ['critico', 'preventivo', 'limpieza', 'venta', 'sin_metricas', 'sin_enlace'];
+                                if (!estadosFijos.includes(estadoExcel)) {
+                                    if (sinClima && sinAves) estadoExcel = 'sin_dato';
+                                    else if (sinAves) estadoExcel = 'optimo_sin_prod';
+                                }
+                                aplicarBadgeEstado(c, estadoExcel);
+                            }
                             if (cIdx === 6 && typeof v === 'number') c.numFmt = '#,##0';
                             if ([7, 8].includes(cIdx) && typeof v === 'number') c.numFmt = '0.00';
                             if (cIdx === 9 && typeof v === 'number') c.numFmt = '+0.00;-0.00;0.00';
