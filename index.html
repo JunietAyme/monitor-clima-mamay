@@ -664,8 +664,15 @@
         </div>
     </div>
 
-    <script id="script-manifest" src="data/manifest.js" defer></script>
-    <script id="script-datos-vivo" src="data/reciente.js" defer></script>
+    <script>
+        (function () {
+            const esLocal = window.location.protocol === 'file:';
+            const base = esLocal ? 'https://junietayme.github.io/monitor-clima-mamay/data' : 'data';
+            const q = esLocal ? '?t=' + Date.now() : '';
+            document.write('<script id="script-manifest" src="' + base + '/manifest.js' + q + '" defer><\/script>');
+            document.write('<script id="script-datos-vivo" src="' + base + '/reciente.js' + q + '" defer><\/script>');
+        })();
+    </script>
     <script src="js/utils.js"></script>
 <script src="js/data-loader.js"></script>
 <script src="js/produccion.js"></script>

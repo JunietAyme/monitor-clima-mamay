@@ -10,11 +10,11 @@ function recargarDatosEnVivo() {
             const t = Date.now();
             const sManifest = document.createElement('script');
             sManifest.id = 'script-manifest';
-            sManifest.src = `data/manifest.js?t=${t}`;
+            sManifest.src = `${(window.location.protocol === 'file:' ? 'https://junietayme.github.io/monitor-clima-mamay/data' : 'data')}/manifest.js?t=${t}`;
 
             const sReciente = document.createElement('script');
             sReciente.id = 'script-datos-vivo';
-            sReciente.src = `data/reciente.js?t=${t}`;
+            sReciente.src = `${(window.location.protocol === 'file:' ? 'https://junietayme.github.io/monitor-clima-mamay/data' : 'data')}/reciente.js?t=${t}`;
             sReciente.onload = sReciente.onerror = () => {
                 cargarDatos();
                 setTimeout(() => { if (icono) icono.classList.remove('rotate-180'); }, 350);
@@ -157,11 +157,25 @@ function recargarDatosEnVivo() {
             }
 
             const actualizadoStr = window.MAMAY_MANIFEST?.actualizado || fuente.actualizado;
-            const horaAct = actualizadoStr ? actualizadoStr.split(' ').pop().slice(0, 5) : 'En línea';
-            document.getElementById('lbl-actualizado').innerText = horaAct;
 
             fusionarRegistrosSinDuplicados(fuente.registros || []);
             const registros = window.REGISTROS_GLOBALES || [];
+
+            let ultimaMarca = '';
+            registros.forEach(r => {
+                if (!r || !r.fecha || !r.hora) return;
+                const hhmm = String(r.hora).slice(0, 5);
+                if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(hhmm)) return;
+                const marca = `${r.fecha} ${hhmm}`;
+                if (!ultimaMarca || marca > ultimaMarca) {
+                    ultimaMarca = marca;
+                }
+            });
+
+            const horaUltimaLectura = ultimaMarca ? ultimaMarca.split(' ').pop() : '';
+            const horaManifest = actualizadoStr ? String(actualizadoStr).split(' ').pop().slice(0, 5) : '';
+            const horaAct = horaUltimaLectura || horaManifest || 'En línea';
+            document.getElementById('lbl-actualizado').innerText = horaAct;
 
             const mesesSet = new Set(window.MAMAY_MANIFEST?.meses || []);
             galponesConDatos = new Set();

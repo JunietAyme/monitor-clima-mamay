@@ -46,7 +46,7 @@ function cargarScriptChunk(ruta, claveChunk) {
             if (lbl) lbl.innerText = 'Cargando histórico...';
 
             await Promise.all(pendientes.map(async (mes) => {
-                await cargarScriptChunk(`data/historico/${mes}.js`, mes);
+                await cargarScriptChunk(`${(window.location.protocol === 'file:' ? 'https://junietayme.github.io/monitor-clima-mamay/data' : 'data')}/historico/${mes}.js`, mes);
                 if (window.MAMAY_CHUNKS[mes]) {
                     fusionarRegistrosSinDuplicados(window.MAMAY_CHUNKS[mes]);
                 }
