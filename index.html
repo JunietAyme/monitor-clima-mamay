@@ -657,7 +657,8 @@
         </div>
     </div>
 
-    <script id="script-datos-vivo" src="datos_clima.js" defer></script>
+    <script id="script-manifest" src="data/manifest.js" defer></script>
+<script id="script-datos-vivo" src="data/reciente.js" defer></script>
     <script>
         const UMBRAL_TEMP_PREV = 23.0;
         const UMBRAL_TEMP_CRIT = 26.0;
@@ -1178,25 +1179,30 @@
         }
 
         function recargarDatosEnVivo() {
-            const icono = document.getElementById('icono-actualizar');
-            if (icono) icono.classList.add('rotate-180');
+    const icono = document.getElementById('icono-actualizar');
+    if (icono) icono.classList.add('rotate-180');
 
-            const scriptPrev = document.getElementById('script-datos-vivo');
-            if (scriptPrev) scriptPrev.remove();
+    ['script-manifest', 'script-datos-vivo'].forEach(id => {
+        const prev = document.getElementById(id);
+        if (prev) prev.remove();
+    });
 
-            const script = document.createElement('script');
-            script.id = 'script-datos-vivo';
-            script.src = `datos_clima.js?t=${Date.now()}`;
-            script.onload = () => {
-                cargarDatos();
-                setTimeout(() => { if (icono) icono.classList.remove('rotate-180'); }, 350);
-            };
-            script.onerror = () => {
-                cargarDatos();
-                setTimeout(() => { if (icono) icono.classList.remove('rotate-180'); }, 350);
-            };
-            document.body.appendChild(script);
-        }
+    const t = Date.now();
+    const sManifest = document.createElement('script');
+    sManifest.id = 'script-manifest';
+    sManifest.src = `data/manifest.js?t=${t}`;
+
+    const sReciente = document.createElement('script');
+    sReciente.id = 'script-datos-vivo';
+    sReciente.src = `data/reciente.js?t=${t}`;
+    sReciente.onload = sReciente.onerror = () => {
+        cargarDatos();
+        setTimeout(() => { if (icono) icono.classList.remove('rotate-180'); }, 350);
+    };
+
+    document.body.appendChild(sManifest);
+    document.body.appendChild(sReciente);
+}
 
         function cambiarTipoGrafico(tipo) {
             tipoGraficoActual = tipo;
@@ -1317,82 +1323,79 @@
         }
 
         function cargarDatos() {
-            if (typeof window.DATOS_MAMAY_AUTO === 'undefined') {
-                document.getElementById('lbl-actualizado').innerText = "Sin datos";
-                return;
-            }
+    const fuente = window.DATOS_MAMAY_RECIENTE || window.DATOS_MAMAY_AUTO;
+    if (!fuente) {
+        document.getElementById('lbl-actualizado').innerText = "Sin datos";
+        return;
+    }
 
-            const data = window.DATOS_MAMAY_AUTO;
-            const horaAct = data.actualizado ? data.actualizado.split(' ').pop().slice(0, 5) : 'En línea';
-            document.getElementById('lbl-actualizado').innerText = horaAct;
+    const actualizadoStr = window.MAMAY_MANIFEST?.actualizado || fuente.actualizado;
+    const horaAct = actualizadoStr ? actualizadoStr.split(' ').pop().slice(0, 5) : 'En línea';
+    document.getElementById('lbl-actualizado').innerText = horaAct;
 
-            const registros = data.registros.map(r => ({
-                ...r,
-                galpon: limpiarNombreGalpon(r.galpon)
-            }));
+    fusionarRegistrosSinDuplicados(fuente.registros || []);
+    const registros = window.REGISTROS_GLOBALES || [];
 
-            const mesesSet = new Set();
-            galponesConDatos = new Set();
-            galponesEnLinea = new Set();
-            let ultimaFechaGlobal = '';
+    const mesesSet = new Set(window.MAMAY_MANIFEST?.meses || []);
+    galponesConDatos = new Set();
+    galponesEnLinea = new Set();
+    let ultimaFechaGlobal = '';
 
-            registros.forEach(r => {
-                if (r.fecha) {
-                    mesesSet.add(r.fecha.substring(0, 7));
-                    if (r.fecha > ultimaFechaGlobal) ultimaFechaGlobal = r.fecha;
-                }
-                if (r.galpon) galponesConDatos.add(r.galpon);
-            });
-
-            registros.forEach(r => {
-                if (r.fecha === ultimaFechaGlobal && r.galpon) {
-                    galponesEnLinea.add(r.galpon);
-                }
-            });
-
-            const enLineaOperativos = Array.from(galponesEnLinea).filter(g => obtenerNumGalpon(g) !== 2).length;
-            document.getElementById('lbl-subtitulo-header').textContent =
-                `Telemetría · ${galponesEnLinea.size} en línea (${enLineaOperativos} prod.) / ${TOTAL_GALPONES_GRANJA} galpones`;
-
-            const selectMes = document.getElementById('filtro-mes');
-            const mesPrevio = selectMes.value;
-            selectMes.innerHTML = '<option value="todos">Todos los meses</option>';
-            Array.from(mesesSet).sort().reverse().forEach(m => {
-                const opt = document.createElement('option');
-                opt.value = m;
-                opt.textContent = m;
-                selectMes.appendChild(opt);
-            });
-            if (mesesSet.has(mesPrevio)) selectMes.value = mesPrevio;
-
-            window.REGISTROS_GLOBALES = registros;
-
-            if (!inicializado) {
-                inicializado = true;
-                CATALOGO_GALPONES.forEach(g => galponesActivos.add(g));
-                poblarSelectorDias(selectMes.value, true);
-                restaurarProduccionDesdeStorage();
-
-                const params = new URLSearchParams(window.location.search);
-                const zonaParam = (params.get('zona') || '').toLowerCase();
-                const galponParam = params.get('galpon');
-
-                if (zonaParam === 'arias') aplicarPreset('Arias');
-                else if (zonaParam === 'castillo') aplicarPreset('Castillo');
-
-                if (galponParam) {
-                    const numObj = obtenerNumGalpon(galponParam);
-                    const encontrado = CATALOGO_GALPONES.find(g => obtenerNumGalpon(g) === numObj && galponesConDatos.has(g));
-                    if (encontrado) setTimeout(() => abrirModalGalpon(encontrado), 150);
-                }
-            } else {
-                poblarSelectorDias(selectMes.value, false);
-            }
-
-            renderPills();
-            cambiarTipoGrafico(tipoGraficoActual);
-            if (galponModalActual) renderizarContenidoModal(galponModalActual);
+    registros.forEach(r => {
+        if (r.fecha) {
+            mesesSet.add(r.fecha.substring(0, 7));
+            if (r.fecha > ultimaFechaGlobal) ultimaFechaGlobal = r.fecha;
         }
+        if (r.galpon) galponesConDatos.add(r.galpon);
+    });
+
+    registros.forEach(r => {
+        if (r.fecha === ultimaFechaGlobal && r.galpon) {
+            galponesEnLinea.add(r.galpon);
+        }
+    });
+
+    const enLineaOperativos = Array.from(galponesEnLinea).filter(g => obtenerNumGalpon(g) !== 2).length;
+    document.getElementById('lbl-subtitulo-header').textContent =
+        `Telemetría · ${galponesEnLinea.size} en línea (${enLineaOperativos} prod.) / ${TOTAL_GALPONES_GRANJA} galpones`;
+
+    const selectMes = document.getElementById('filtro-mes');
+    const mesPrevio = selectMes.value;
+    selectMes.innerHTML = '<option value="todos">Todos los meses</option>';
+    Array.from(mesesSet).sort().reverse().forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        selectMes.appendChild(opt);
+    });
+    if (mesesSet.has(mesPrevio)) selectMes.value = mesPrevio;
+
+    if (!inicializado) {
+        inicializado = true;
+        CATALOGO_GALPONES.forEach(g => galponesActivos.add(g));
+        poblarSelectorDias(selectMes.value, true);
+        restaurarProduccionDesdeStorage();
+
+        const params = new URLSearchParams(window.location.search);
+        const zonaParam = (params.get('zona') || '').toLowerCase();
+        const galponParam = params.get('galpon');
+
+        if (zonaParam === 'arias') aplicarPreset('Arias');
+        else if (zonaParam === 'castillo') aplicarPreset('Castillo');
+
+        if (galponParam) {
+            const numObj = obtenerNumGalpon(galponParam);
+            const encontrado = CATALOGO_GALPONES.find(g => obtenerNumGalpon(g) === numObj && galponesConDatos.has(g));
+            if (encontrado) setTimeout(() => abrirModalGalpon(encontrado), 150);
+        }
+    } else {
+        poblarSelectorDias(selectMes.value, false);
+    }
+
+    renderPills();
+    cambiarTipoGrafico(tipoGraficoActual);
+    if (galponModalActual) renderizarContenidoModal(galponModalActual);
+}
 
         function renderPills() {
             const container = document.getElementById('selector-galpones');
