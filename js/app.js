@@ -331,11 +331,96 @@ function recargarDatosEnVivo() {
 
             actualizarKPIsYTabla(filtrados, seleccionadosConectados);
             renderizarResumenGalpones(filtrados, seleccionadosTodos);
+            renderizarMapaCalorHorario(filtrados, seleccionadosTodos);
             renderizarGraficos(filtrados, seleccionadosConectados);
 
             if (vistaPrincipalActual === 'cruce') {
                 renderizarVistaCruce();
             }
+        }
+
+        function renderizarMapaCalorHorario(filtrados, seleccionadosTodos) {
+            const cont = document.getElementById('heatmap-galpones-horas');
+            if (!cont) return;
+
+            const diaFiltro = document.getElementById('filtro-dia').value;
+            let fechaObj = diaFiltro !== 'todos' ? diaFiltro : null;
+
+            if (!fechaObj) {
+                const fuenteFechas = filtrados.length ? filtrados : (window.REGISTROS_GLOBALES || []);
+                fuenteFechas.forEach(r => {
+                    if (r.fecha && (!fechaObj || r.fecha > fechaObj)) fechaObj = r.fecha;
+                });
+            }
+
+            const sub = document.getElementById('subtitulo-heatmap');
+            if (!fechaObj) {
+                cont.innerHTML = '<div class="text-xs text-apple-grayText py-4 text-center">Sin lecturas horarias disponibles para el filtro actual.</div>';
+                return;
+            }
+            if (sub) {
+                sub.textContent = `Jornada ${formatearFechaCorta(fechaObj)} (00h–23h) · Toca una fila para abrir detalle`;
+            }
+
+            const celdas = new Map();
+            (window.REGISTROS_GLOBALES || []).forEach(r => {
+                if (r.fecha !== fechaObj || !r.galpon || !r.hora) return;
+                const hh = r.hora.slice(0, 2);
+                const key = `${r.galpon}|${hh}`;
+                const tEfectiva = r.temp !== null ? (r.exp !== null ? Math.max(r.temp, r.exp) : r.temp) : null;
+                const nivel = clasificarNivel(tEfectiva, r.hum);
+                const prev = celdas.get(key);
+                if (!prev) {
+                    celdas.set(key, {
+                        nivel,
+                        maxSens: tEfectiva,
+                        maxTemp: r.temp,
+                        maxHum: r.hum
+                    });
+                } else {
+                    const prioridad = { critico: 3, preventivo: 2, normal: 1, sin_dato: 0 };
+                    if ((prioridad[nivel] || 0) > (prioridad[prev.nivel] || 0)) {
+                        prev.nivel = nivel;
+                    }
+                    if (tEfectiva !== null && (prev.maxSens === null || tEfectiva > prev.maxSens)) prev.maxSens = tEfectiva;
+                    if (r.temp !== null && (prev.maxTemp === null || r.temp > prev.maxTemp)) prev.maxTemp = r.temp;
+                    if (r.hum !== null && (prev.maxHum === null || r.hum > prev.maxHum)) prev.maxHum = r.hum;
+                }
+            });
+
+            const horas = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+            let html = '<div class="grid gap-1 items-center" style="grid-template-columns: 96px repeat(24, minmax(0, 1fr));">';
+            html += '<div class="text-[10px] font-semibold uppercase tracking-wider text-apple-grayText pr-2">Galpón</div>';
+            horas.forEach(h => {
+                html += `<div class="text-center font-mono text-[9px] text-apple-grayText">${h}</div>`;
+            });
+
+            seleccionadosTodos.forEach(g => {
+                const num = obtenerNumGalpon(g);
+                const numCorto = g.replace('Galpón ', 'G');
+                const zona = num <= 9 ? 'Arias' : 'Castillo';
+
+                html += `<button type="button" onclick="abrirModalGalpon('${g}')" class="text-left pr-2 py-0.5 text-[11px] font-semibold hover:text-apple-orange transition truncate">${numCorto} <span class="text-[9px] font-normal text-apple-grayText">${zona}</span></button>`;
+
+                horas.forEach(h => {
+                    const info = celdas.get(`${g}|${h}`);
+                    const nivel = info ? info.nivel : 'sin_dato';
+                    let colorCls = 'bg-black/[0.04] dark:bg-white/[0.05]';
+                    if (nivel === 'critico') colorCls = 'bg-apple-red/85 hover:bg-apple-red';
+                    else if (nivel === 'preventivo') colorCls = 'bg-apple-orange/80 hover:bg-apple-orange';
+                    else if (nivel === 'normal') colorCls = 'bg-apple-green/65 hover:bg-apple-green';
+
+                    const sensTxt = info && info.maxSens !== null ? `${info.maxSens.toFixed(1)}°C` : '—';
+                    const tempTxt = info && info.maxTemp !== null ? `${info.maxTemp.toFixed(1)}°C` : '—';
+                    const humTxt = info && info.maxHum !== null ? `${info.maxHum}% HR` : '—';
+                    const tip = `${g} · ${h}:00h · Sens: ${sensTxt} · Int: ${tempTxt} · Hum: ${humTxt}`;
+
+                    html += `<button type="button" onclick="abrirModalGalpon('${g}')" title="${escapeHtml(tip)}" class="h-5 rounded-[5px] ${colorCls} transition-transform hover:scale-110 focus:outline-none"></button>`;
+                });
+            });
+
+            html += '</div>';
+            cont.innerHTML = html;
         }
 
         function renderizarResumenGalpones(filtrados, seleccionadosTodos) {
@@ -372,7 +457,8 @@ function recargarDatosEnVivo() {
                 const tempVal = ultimo && ultimo.temp !== null ? ultimo.temp : null;
                 const expVal = ultimo && ultimo.exp !== null ? ultimo.exp : null;
                 const humVal = ultimo && ultimo.hum !== null ? ultimo.hum : null;
-                const nivel = clasificarNivel(tempVal, humVal);
+                const sensPrincipal = tempVal !== null ? (expVal !== null ? Math.max(tempVal, expVal) : tempVal) : null;
+                const nivel = clasificarNivel(sensPrincipal, humVal);
 
                 const dotClass = nivel === 'critico'
                     ? 'bg-apple-red'
@@ -386,9 +472,9 @@ function recargarDatosEnVivo() {
                         : (nivel === 'sin_dato'
                             ? 'border-dashed border-black/[0.08] dark:border-white/[0.1] bg-black/[0.01] dark:bg-white/[0.015] opacity-75'
                             : 'border-black/[0.05] dark:border-white/[0.07] bg-black/[0.02] dark:bg-white/[0.03]'));
-                const tempColor = tempVal !== null && tempVal >= UMBRAL_TEMP_CRIT
+                const tempColor = sensPrincipal !== null && sensPrincipal >= UMBRAL_TEMP_CRIT
                     ? 'text-apple-red'
-                    : (tempVal !== null && tempVal > UMBRAL_TEMP_PREV ? 'text-apple-orange' : '');
+                    : (sensPrincipal !== null && sensPrincipal > UMBRAL_TEMP_PREV ? 'text-apple-orange' : '');
 
                 const card = document.createElement('button');
                 card.type = 'button';
@@ -402,15 +488,15 @@ function recargarDatosEnVivo() {
                     </div>
                     <div class="mt-2">
                         <div class="flex items-baseline justify-between gap-1">
-                            <span class="text-base font-semibold font-mono tabular-nums ${tempColor}">
-                                ${tempVal !== null ? tempVal.toFixed(1) + '°' : '—'}
+                            <span class="text-base font-semibold font-mono tabular-nums ${tempColor}" title="Sensación térmica (prioridad #1)">
+                                ${sensPrincipal !== null ? sensPrincipal.toFixed(1) + '°' : '—'}
                             </span>
                             <span class="text-[11px] font-mono text-apple-blue tabular-nums">
                                 ${humVal !== null ? humVal + '%' : '—'}
                             </span>
                         </div>
                         <div class="text-[10px] font-mono text-apple-grayText tabular-nums mt-0.5">
-                            ${num === 2 ? 'En limpieza' : (nivel === 'sin_dato' ? 'Sin lectura / limpieza' : 'Sens. ' + (expVal !== null ? expVal.toFixed(1) + '°' : '—'))}
+                            ${num === 2 ? 'En limpieza' : (nivel === 'sin_dato' ? 'Sin lectura / limpieza' : 'Int. ' + (tempVal !== null ? tempVal.toFixed(1) + '°' : '—'))}
                         </div>
                     </div>
                 `;
@@ -445,7 +531,8 @@ function recargarDatosEnVivo() {
                 ? filtrados.filter(r => obtenerNumGalpon(r.galpon) !== 2)
                 : filtrados;
 
-            let sumaTemp = 0, countTemp = 0, maxTempObj = null;
+            let sumaSens = 0, countSens = 0, maxSensObj = null, maxSensVal = -999;
+            let sumaTemp = 0, countTemp = 0;
             let sumaExt = 0, countExt = 0;
             let sumaHum = 0, countHum = 0, maxHumObj = null;
 
@@ -453,7 +540,13 @@ function recargarDatosEnVivo() {
                 if (r.temp !== null) {
                     sumaTemp += r.temp;
                     countTemp++;
-                    if (!maxTempObj || r.temp > maxTempObj.temp) maxTempObj = r;
+                    const sVal = r.exp !== null ? Math.max(r.temp, r.exp) : r.temp;
+                    sumaSens += sVal;
+                    countSens++;
+                    if (!maxSensObj || sVal > maxSensVal) {
+                        maxSensObj = r;
+                        maxSensVal = sVal;
+                    }
                 }
                 if (r.ext !== null) {
                     sumaExt += r.ext;
@@ -466,21 +559,24 @@ function recargarDatosEnVivo() {
                 }
             });
 
+            const promS = countSens > 0 ? (sumaSens / countSens) : null;
             const promT = countTemp > 0 ? (sumaTemp / countTemp) : null;
             const promE = countExt > 0 ? (sumaExt / countExt) : null;
 
-            document.getElementById('kpi-temp-prom').textContent = promT !== null ? promT.toFixed(1) + "°" : "—";
-            document.getElementById('kpi-temp-pico').textContent = maxTempObj
-                ? `Pico: ${maxTempObj.temp.toFixed(1)}°C (${maxTempObj.galpon.replace('Galpón ', 'G')} · ${maxTempObj.hora.slice(0, 5)})`
+            document.getElementById('kpi-temp-prom').textContent = promS !== null ? promS.toFixed(1) + "°" : "—";
+            document.getElementById('kpi-temp-pico').textContent = maxSensObj
+                ? `Pico: ${maxSensVal.toFixed(1)}°C (${maxSensObj.galpon.replace('Galpón ', 'G')} · ${maxSensObj.hora.slice(0, 5)})`
                 : 'Sin registros';
 
-            document.getElementById('kpi-ext-prom').textContent = promE !== null ? promE.toFixed(1) + "°" : "—";
+            document.getElementById('kpi-ext-prom').textContent = promT !== null ? promT.toFixed(1) + "°" : "—";
             if (promT !== null && promE !== null) {
                 const diff = promT - promE;
                 const signo = diff >= 0 ? '+' : '';
-                document.getElementById('kpi-delta-termico').textContent = `${signo}${diff.toFixed(1)}°C vs. interior`;
+                document.getElementById('kpi-delta-termico').textContent = `Ext. ${promE.toFixed(1)}°C · ΔT ${signo}${diff.toFixed(1)}°C`;
+            } else if (promE !== null) {
+                document.getElementById('kpi-delta-termico').textContent = `Exterior: ${promE.toFixed(1)}°C`;
             } else {
-                document.getElementById('kpi-delta-termico').textContent = 'Referencia ambiental';
+                document.getElementById('kpi-delta-termico').textContent = 'Control interior vs. exterior';
             }
 
             document.getElementById('kpi-hum-prom').textContent = countHum > 0 ? Math.round(sumaHum / countHum) + "%" : "—";

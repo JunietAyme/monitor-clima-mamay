@@ -215,22 +215,22 @@
                     <p id="kpi-estado-detalle" class="text-[11px] text-apple-grayText mt-1">Sin alertas activas</p>
                 </div>
 
-                <div class="apple-card rounded-[22px] bg-apple-lightCard dark:bg-apple-darkCard border border-black/[0.05] dark:border-white/[0.08] p-4 sm:p-5">
+                <div class="apple-card rounded-[22px] bg-apple-lightCard dark:bg-apple-darkCard border border-black/[0.05] dark:border-white/[0.08] p-4 sm:p-5" title="Prioridad #1: Calor real percibido por el ave (Temp + Humedad)">
                     <div class="flex items-center justify-between">
-                        <span class="text-[11px] sm:text-xs font-medium text-apple-grayText">Temp. Interior</span>
+                        <span class="text-[11px] sm:text-xs font-medium text-apple-grayText">Sensación Térmica</span>
                         <span class="w-2 h-2 rounded-full bg-apple-orange"></span>
                     </div>
                     <div id="kpi-temp-prom" class="text-2xl sm:text-3xl font-semibold tracking-tight mt-1.5 tabular-nums">0.0°</div>
-                    <p id="kpi-temp-pico" class="text-[11px] text-apple-grayText mt-1 truncate">Máx. --°C</p>
+                    <p id="kpi-temp-pico" class="text-[11px] text-apple-grayText mt-1 truncate">Pico: --°C · Int: --°C</p>
                 </div>
 
-                <div class="apple-card rounded-[22px] bg-apple-lightCard dark:bg-apple-darkCard border border-black/[0.05] dark:border-white/[0.08] p-4 sm:p-5">
+                <div class="apple-card rounded-[22px] bg-apple-lightCard dark:bg-apple-darkCard border border-black/[0.05] dark:border-white/[0.08] p-4 sm:p-5" title="Prioridad #2 y #3: Control físico interior vs. referencia exterior para ventilar">
                     <div class="flex items-center justify-between">
-                        <span class="text-[11px] sm:text-xs font-medium text-apple-grayText">Ambiente Exterior</span>
+                        <span class="text-[11px] sm:text-xs font-medium text-apple-grayText">Interior vs. Exterior</span>
                         <span class="w-2 h-2 rounded-full bg-zinc-400"></span>
                     </div>
                     <div id="kpi-ext-prom" class="text-2xl sm:text-3xl font-semibold tracking-tight mt-1.5 tabular-nums">0.0°</div>
-                    <p id="kpi-delta-termico" class="text-[11px] text-apple-grayText mt-1 truncate">Diferencial vs. interior</p>
+                    <p id="kpi-delta-termico" class="text-[11px] text-apple-grayText mt-1 truncate">Ext. --°C · ΔT --°C</p>
                 </div>
 
                 <div class="apple-card rounded-[22px] bg-apple-lightCard dark:bg-apple-darkCard border border-black/[0.05] dark:border-white/[0.08] p-4 sm:p-5">
@@ -259,6 +259,25 @@
                 </div>
 
                 <div id="grid-resumen-galpones" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 sm:gap-2.5"></div>
+            </section>
+
+            <!-- Mapa de Calor Horario (18 Galpones × 24 Horas) -->
+            <section class="reveal apple-card rounded-[24px] bg-apple-lightCard dark:bg-apple-darkCard border border-black/[0.05] dark:border-white/[0.08] p-4 sm:p-6">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                    <div>
+                        <h3 class="text-sm sm:text-[15px] font-semibold tracking-tight">Mapa de Calor Horario (24h por Galpón)</h3>
+                        <p id="subtitulo-heatmap" class="text-[11px] sm:text-xs text-apple-grayText mt-0.5">Perfil térmico por hora reloj · Detecta golpes globales vs. fallas puntuales</p>
+                    </div>
+                    <div class="inline-flex flex-wrap items-center gap-3 text-[11px] text-apple-grayText">
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-apple-green/75"></span> Óptimo</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-apple-orange/85"></span> Preventivo</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-apple-red/85"></span> Crítico</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-black/[0.08] dark:bg-white/[0.1]"></span> Sin dato</span>
+                    </div>
+                </div>
+                <div class="overflow-x-auto pb-1">
+                    <div id="heatmap-galpones-horas" class="min-w-[700px]"></div>
+                </div>
             </section>
 
             <!-- Gráficos Climáticos (Por defecto en Líneas limpias) -->
@@ -374,13 +393,23 @@
                         <span class="w-2 h-2 rounded-full bg-apple-orange shrink-0"></span>
                         <span id="lbl-excel-cargado-info">Semanas operativas (Sábado → Viernes)</span>
                     </div>
-                    <button type="button" onclick="document.getElementById('input-excel-prod').click()"
-                        class="self-start sm:self-auto px-3.5 py-1.5 rounded-full bg-apple-orange text-black text-xs font-semibold hover:opacity-90 transition active:scale-95 flex items-center gap-1.5 shrink-0">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
-                        </svg>
-                        <span>Cargar / Actualizar Excel (.xlsx)</span>
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+                        <button type="button" onclick="exportarProduccionJson()" id="btn-exportar-prod-json"
+                            title="Descarga produccion.json para guardarlo en data/produccion.json y que todos lo vean en GitHub Pages"
+                            class="px-3 py-1.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] text-xs font-semibold transition active:scale-95 flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/>
+                            </svg>
+                            <span>Exportar JSON Web</span>
+                        </button>
+                        <button type="button" onclick="document.getElementById('input-excel-prod').click()"
+                            class="px-3.5 py-1.5 rounded-full bg-apple-orange text-black text-xs font-semibold hover:opacity-90 transition active:scale-95 flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+                            </svg>
+                            <span>Cargar / Actualizar Excel (.xlsx)</span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- DOS BLOQUES SEPARADOS Y LIMPIOS (PRODUCCIÓN vs. CLIMA) -->

@@ -557,7 +557,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
 
             document.getElementById('cruce-kpi-alertas').textContent = `${totalHrsCritSem}h ≥28° · ${totalHrsPrevSem}h ≥26.5°`;
             document.getElementById('cruce-kpi-galpon-calor').textContent = galpCalor
-                ? `Mayor estrés: ${galpCalor.galpon.replace('Galpón ', 'G')} (${galpCalor.horasCrit}h crit · ${galpCalor.tempMax !== null ? galpCalor.tempMax.toFixed(1) + '°C' : '—'})`
+                ? `Mayor estrés: ${galpCalor.galpon.replace('Galpón ', 'G')} (${galpCalor.horasCrit}h ≥28° · Int. máx ${galpCalor.tempMax !== null ? galpCalor.tempMax.toFixed(1) + '°C' : '—'})`
                 : 'Mayor estrés: —';
 
             const tbody = document.getElementById('tabla-cruce-body');
