@@ -367,8 +367,10 @@ function recargarDatosEnVivo() {
                 if (r.fecha !== fechaObj || !r.galpon || !r.hora) return;
                 const hh = r.hora.slice(0, 2);
                 const key = `${r.galpon}|${hh}`;
-                const tEfectiva = r.temp !== null ? (r.exp !== null ? Math.max(r.temp, r.exp) : r.temp) : null;
-                const nivel = clasificarNivel(tEfectiva, r.hum);
+                const tEfectiva = (r.exp !== null && r.exp !== undefined) ? r.exp : r.temp;
+                const nivel = (tEfectiva === null || tEfectiva === undefined) ? 'sin_dato'
+                    : (tEfectiva >= UMBRAL_TEMP_CRIT ? 'critico'
+                    : (tEfectiva >= UMBRAL_TEMP_PREV ? 'preventivo' : 'normal'));
                 const prev = celdas.get(key);
                 if (!prev) {
                     celdas.set(key, {
@@ -427,8 +429,14 @@ function recargarDatosEnVivo() {
             const grid = document.getElementById('grid-resumen-galpones');
             grid.innerHTML = '';
 
+            const conDatosFiltro = new Set(
+                filtrados
+                    .filter(r => sensTemp(r) !== null || r.temp !== null || r.hum !== null)
+                    .map(r => r.galpon)
+            );
+
             seleccionadosTodos.forEach(g => {
-                const enLinea = galponesEnLinea.has(g);
+                const enLinea = galponesEnLinea.has(g) || conDatosFiltro.has(g);
                 const tieneHistorico = galponesConDatos.has(g);
                 const num = obtenerNumGalpon(g);
                 const numCorto = g.replace('Galpón ', 'G');
@@ -457,8 +465,14 @@ function recargarDatosEnVivo() {
                 const tempVal = ultimo && ultimo.temp !== null ? ultimo.temp : null;
                 const expVal = ultimo && ultimo.exp !== null ? ultimo.exp : null;
                 const humVal = ultimo && ultimo.hum !== null ? ultimo.hum : null;
-                const sensPrincipal = tempVal !== null ? (expVal !== null ? Math.max(tempVal, expVal) : tempVal) : null;
-                const nivel = clasificarNivel(sensPrincipal, humVal);
+                const sensPrincipal = typeof sensTemp === 'function'
+                    ? sensTemp(ultimo)
+                    : (expVal !== null ? expVal : tempVal);
+                const nivel = (sensPrincipal === null || sensPrincipal === undefined)
+                    ? 'sin_dato'
+                    : (sensPrincipal >= UMBRAL_TEMP_CRIT
+                        ? 'critico'
+                        : (sensPrincipal >= UMBRAL_TEMP_PREV ? 'preventivo' : 'normal'));
 
                 const dotClass = nivel === 'critico'
                     ? 'bg-apple-red'
@@ -505,13 +519,24 @@ function recargarDatosEnVivo() {
         }
 
         function actualizarKPIsYTabla(filtrados, seleccionadosConectados) {
-            const evalGalpones = seleccionadosConectados.filter(g => galponesEnLinea.has(g) && (!excluirGalponesLimpieza || obtenerNumGalpon(g) !== 2));
+            const galponesConLecturaEnFiltro = new Set(
+                filtrados
+                    .filter(r => sensTemp(r) !== null || r.temp !== null || r.hum !== null)
+                    .map(r => r.galpon)
+            );
+            const evalGalpones = seleccionadosConectados.filter(
+                g => galponesEnLinea.has(g) || galponesConLecturaEnFiltro.has(g)
+            );
+
             let opt = 0, prev = 0, crit = 0, sinDato = 0;
             evalGalpones.forEach(g => {
-                const regs = filtrados.filter(r => r.galpon === g);
-                if (!regs.length) return;
+                const regs = filtrados.filter(r => r.galpon === g && (sensTemp(r) !== null || r.temp !== null));
+                if (!regs.length) {
+                    sinDato++;
+                    return;
+                }
                 const ult = regs[regs.length - 1];
-                const nivel = clasificarNivel(ult.temp, ult.hum);
+                const nivel = nivelPorSensacion(sensTemp(ult));
                 if (nivel === 'sin_dato') { sinDato++; return; }
                 if (nivel === 'critico') crit++;
                 else if (nivel === 'preventivo') prev++;
@@ -525,11 +550,9 @@ function recargarDatosEnVivo() {
             if (prev > 0) partesEstado.push(`${prev} preventivo${prev > 1 ? 's' : ''}`);
             if (sinDato > 0) partesEstado.push(`${sinDato} sin lectura`);
             document.getElementById('kpi-estado-detalle').textContent =
-                partesEstado.length ? `${partesEstado.join(' · ')} (G02 excl.)` : `De ${activosConLectura} galpones con lectura`;
+                partesEstado.length ? partesEstado.join(' · ') : `De ${activosConLectura} galpones con lectura`;
 
-            const filtradosOperativos = excluirGalponesLimpieza
-                ? filtrados.filter(r => obtenerNumGalpon(r.galpon) !== 2)
-                : filtrados;
+            const filtradosOperativos = filtrados.filter(r => galponesConLecturaEnFiltro.has(r.galpon));
 
             let sumaSens = 0, countSens = 0, maxSensObj = null, maxSensVal = -999;
             let sumaTemp = 0, countTemp = 0;
@@ -540,7 +563,9 @@ function recargarDatosEnVivo() {
                 if (r.temp !== null) {
                     sumaTemp += r.temp;
                     countTemp++;
-                    const sVal = r.exp !== null ? Math.max(r.temp, r.exp) : r.temp;
+                }
+                const sVal = sensTemp(r);
+                if (sVal !== null) {
                     sumaSens += sVal;
                     countSens++;
                     if (!maxSensObj || sVal > maxSensVal) {
@@ -595,9 +620,10 @@ function recargarDatosEnVivo() {
                 tr.onclick = () => abrirModalGalpon(r.galpon);
                 tr.className = "cursor-pointer hover:bg-black/[0.03] dark:hover:bg-white/[0.05] transition-colors";
 
-                const claseT = r.temp !== null && r.temp >= UMBRAL_TEMP_CRIT
+                const sFila = sensTemp(r);
+                const claseT = sFila !== null && sFila >= UMBRAL_TEMP_CRIT
                     ? 'text-apple-red font-bold'
-                    : (r.temp !== null && r.temp > UMBRAL_TEMP_PREV ? 'text-apple-orange font-semibold' : '');
+                    : (sFila !== null && sFila >= UMBRAL_TEMP_PREV ? 'text-apple-orange font-semibold' : '');
                 const claseH = r.hum !== null && r.hum > UMBRAL_HUM_CRIT
                     ? 'text-apple-red font-bold'
                     : (r.hum !== null && r.hum > UMBRAL_HUM_PREV ? 'text-apple-orange font-semibold' : '');
