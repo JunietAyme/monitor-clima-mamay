@@ -1,14 +1,17 @@
-﻿# Credenciales y sesión persistente de BigFarmNet
+﻿# Archivos secretos y locales
 config_secreta.json
-perfil_bfn/
-
-# Datos operativos, respaldos y logs locales
-*.csv
-*.xlsx
-*.log
-*.lock
-backups/
-importar_excel/
-__pycache__/
-
 sesion_bfn.json
+*.xlsx
+*.csv
+*.log
+
+# Legacy monolítico (reemplazado por data/historico/*.js)
+datos_clima.js
+
+# Python / OS
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+Thumbs.db
