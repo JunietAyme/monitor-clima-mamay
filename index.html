@@ -669,11 +669,20 @@
             const esLocal = window.location.protocol === 'file:';
             const base = esLocal ? 'https://junietayme.github.io/monitor-clima-mamay/data' : 'data';
             const q = esLocal ? '?t=' + Date.now() : '';
+            let pendientes = 2;
+            const alTerminar = () => {
+                pendientes -= 1;
+                if (pendientes <= 0 && typeof cargarDatos === 'function') {
+                    cargarDatos();
+                }
+            };
             [['script-manifest', '/manifest.js'], ['script-datos-vivo', '/reciente.js']].forEach(([id, ruta]) => {
                 const s = document.createElement('script');
                 s.id = id;
                 s.src = base + ruta + q;
                 s.async = false;
+                s.onload = alTerminar;
+                s.onerror = alTerminar;
                 document.body.appendChild(s);
             });
         })();
