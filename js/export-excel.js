@@ -419,11 +419,12 @@
 
                 if (hayProd) {
                     const wsCruce = wb.addWorksheet('Cruce Clima x Prod', { views: [{ state: 'frozen', ySplit: 4 }] });
-                    aplicarBanner(wsCruce, 'MATRIZ INTEGRADA CLIMA × PRODUCCIÓN (SEMANA OPERATIVA SÁB–VIE)', subInfo, 15);
+                    aplicarBanner(wsCruce, 'MATRIZ INTEGRADA CLIMA × PRODUCCIÓN (SEMANA OPERATIVA SÁB–VIE)', subInfo, 17);
                     estilizarHeaderTabla(wsCruce, 4, [
                         'Semana', 'Rango (Sáb–Vie)', 'Zona', 'Galpón', 'Estado', 'Línea',
                         'Aves Actual', '% Postura', '% Std', 'Dif. (pp)', 'Javas/día',
-                        'Agua (ml)', 'Temp. Prom (°C)', 'Temp. Máx (°C)', 'Hum. Prom (%)'
+                        'Agua (ml)', 'Temp. Prom (°C)', 'Temp. Máx (°C)', 'Hum. Prom (%)',
+                        'Hrs Críticas', 'Hrs Preventivas'
                     ], C_SLATE_DARK);
 
                     filasCruce.forEach((f, idx) => {
@@ -439,7 +440,9 @@
                             f.aguaMl !== null ? Math.round(f.aguaMl) : null,
                             f.tempProm !== null ? Number(f.tempProm.toFixed(1)) : null,
                             f.tempMax !== null ? Number(f.tempMax.toFixed(1)) : null,
-                            f.humProm !== null ? Math.round(f.humProm) : null
+                            f.humProm !== null ? Math.round(f.humProm) : null,
+                            f.horasMonitoreadas > 0 ? f.horasCrit : null,
+                            f.horasMonitoreadas > 0 ? f.horasPrev : null
                         ];
                         vals.forEach((v, cIdx) => {
                             const c = row.getCell(cIdx + 1);
@@ -453,16 +456,17 @@
                             if (cIdx === 6 && typeof v === 'number') c.numFmt = '#,##0';
                             if ([7, 8].includes(cIdx) && typeof v === 'number') c.numFmt = '0.00';
                             if (cIdx === 9 && typeof v === 'number') c.numFmt = '+0.00;-0.00;0.00';
-                            if ([10, 11, 14].includes(cIdx) && typeof v === 'number') c.numFmt = '#,##0';
+                            if ([10, 11, 14, 15, 16].includes(cIdx) && typeof v === 'number') c.numFmt = '#,##0';
                             if ([12, 13].includes(cIdx) && typeof v === 'number') c.numFmt = '0.0';
                         });
                     });
 
-                    wsCruce.autoFilter = { from: 'A4', to: `O${4 + filasCruce.length}` };
+                    wsCruce.autoFilter = { from: 'A4', to: `Q${4 + filasCruce.length}` };
                     wsCruce.columns = [
                         { width: 10 }, { width: 20 }, { width: 11 }, { width: 13 }, { width: 16 },
                         { width: 16 }, { width: 13 }, { width: 12 }, { width: 11 }, { width: 11 },
-                        { width: 12 }, { width: 12 }, { width: 15 }, { width: 15 }, { width: 14 }
+                        { width: 12 }, { width: 12 }, { width: 15 }, { width: 15 }, { width: 14 },
+                        { width: 13 }, { width: 15 }
                     ];
                 }
 

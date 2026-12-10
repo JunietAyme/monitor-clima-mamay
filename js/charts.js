@@ -386,6 +386,27 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     const hums = regsClima.map(r => r.hum).filter(v => v !== null);
                     const alertasCrit = regsClima.filter(r => r.temp !== null && r.temp >= UMBRAL_TEMP_CRIT).length;
 
+                    const estadoPorHora = new Map();
+                    regsClima.forEach(r => {
+                        if (!r.fecha || !r.hora) return;
+                        const nivelH = clasificarNivel(r.temp, r.hum);
+                        if (nivelH === 'sin_dato') return;
+                        const claveH = `${r.fecha} ${r.hora.slice(0, 2)}`;
+                        const prevH = estadoPorHora.get(claveH);
+                        if (nivelH === 'critico' || prevH === 'critico') {
+                            estadoPorHora.set(claveH, 'critico');
+                        } else if (nivelH === 'preventivo' || prevH === 'preventivo') {
+                            estadoPorHora.set(claveH, 'preventivo');
+                        } else {
+                            estadoPorHora.set(claveH, 'normal');
+                        }
+                    });
+                    let horasCrit = 0, horasPrev = 0;
+                    estadoPorHora.forEach(est => {
+                        if (est === 'critico') horasCrit++;
+                        else if (est === 'preventivo') horasPrev++;
+                    });
+
                     const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
 
                     filas.push({
@@ -418,6 +439,9 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                         humProm: avg(hums),
                         humMax: hums.length ? Math.max(...hums) : null,
                         alertasCrit,
+                        horasCrit,
+                        horasPrev,
+                        horasMonitoreadas: estadoPorHora.size,
                         lecturasClima: regsClima.length
                     });
                 });
@@ -504,9 +528,12 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
             const promEC = extsC.length ? extsC.reduce((a, b) => a + b, 0) / extsC.length : null;
             const promHC = humsC.length ? humsC.reduce((a, b) => a + b, 0) / humsC.length : null;
 
-            const galpCalor = [...filasUltimaSem]
-                .filter(f => f.tempMax !== null)
-                .sort((a, b) => b.tempMax - a.tempMax)[0];
+            const filasActivasClima = filasUltimaSem.filter(f => !excluirGalponesLimpieza || f.numGalpon !== 2);
+            const totalHrsCritSem = filasActivasClima.reduce((acc, f) => acc + (f.horasCrit || 0), 0);
+            const totalHrsPrevSem = filasActivasClima.reduce((acc, f) => acc + (f.horasPrev || 0), 0);
+            const galpCalor = [...filasActivasClima]
+                .filter(f => f.horasMonitoreadas > 0)
+                .sort((a, b) => (b.horasCrit - a.horasCrit) || ((b.tempMax || 0) - (a.tempMax || 0)))[0];
 
             document.getElementById('cruce-tag-clima').textContent = `${regsClimaPer.length.toLocaleString('es-PE')} lecturas`;
             document.getElementById('cruce-kpi-temp').textContent = promTC !== null ? `${promTC.toFixed(1)}°C` : '—';
@@ -528,10 +555,10 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 ? `Máx. período: ${Math.round(Math.max(...humsC))}%`
                 : 'Máx. período: —';
 
-            document.getElementById('cruce-kpi-alertas').textContent = `${critC} lecturas`;
+            document.getElementById('cruce-kpi-alertas').textContent = `${totalHrsCritSem}h crit · ${totalHrsPrevSem}h prev`;
             document.getElementById('cruce-kpi-galpon-calor').textContent = galpCalor
-                ? `Pico: ${galpCalor.galpon.replace('Galpón ', 'G')} (${galpCalor.tempMax.toFixed(1)}°C)`
-                : 'Mayor temp.: —';
+                ? `Mayor estrés: ${galpCalor.galpon.replace('Galpón ', 'G')} (${galpCalor.horasCrit}h crit · ${galpCalor.tempMax !== null ? galpCalor.tempMax.toFixed(1) + '°C' : '—'})`
+                : 'Mayor estrés: —';
 
             const tbody = document.getElementById('tabla-cruce-body');
             tbody.innerHTML = '';
@@ -569,7 +596,8 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     <td class="py-3 px-3 text-right font-mono text-apple-blue tabular-nums">${f.aguaMl !== null ? Math.round(f.aguaMl) : '—'}</td>
                     <td class="py-3 px-3 text-right font-mono tabular-nums">${f.tempProm !== null ? f.tempProm.toFixed(1) + '°' : '—'}</td>
                     <td class="py-3 px-3 text-right font-mono tabular-nums ${claseTMax}">${f.tempMax !== null ? f.tempMax.toFixed(1) + '°' : '—'}</td>
-                    <td class="py-3 px-4 text-right font-mono text-apple-grayText tabular-nums">${f.humProm !== null ? Math.round(f.humProm) + '%' : '—'}</td>
+                    <td class="py-3 px-3 text-right font-mono text-apple-grayText tabular-nums">${f.humProm !== null ? Math.round(f.humProm) + '%' : '—'}</td>
+                    <td class="py-3 px-4 text-right font-mono tabular-nums ${f.horasCrit > 0 ? 'text-apple-red font-semibold' : (f.horasPrev > 0 ? 'text-apple-orange' : 'text-apple-grayText')}">${f.horasMonitoreadas > 0 ? `${f.horasCrit}h crit · ${f.horasPrev}h prev` : '—'}</td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -637,8 +665,8 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
             });
 
             if (modoGraficoCruce === 'galpon') {
-                document.getElementById('titulo-cruce-g1').textContent = '% Postura Real vs. Estándar y Temp. Máx.';
-                document.getElementById('desc-cruce-g1').textContent = 'Líneas limpias por galpón activo (G02 limpieza y G18 sin datos omitidos)';
+                document.getElementById('titulo-cruce-g1').textContent = '% Postura Real vs. Estándar y Horas Críticas';
+                document.getElementById('desc-cruce-g1').textContent = 'Relación entre horas de estrés crítico acumulado y rendimiento por galpón';
                 document.getElementById('titulo-cruce-g2').textContent = 'Temp. Promedio y Consumo de Agua (ml/ave)';
                 document.getElementById('desc-cruce-g2').textContent = 'Relación térmica e hídrica por galpón';
 
@@ -673,19 +701,18 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                                 yAxisID: 'y'
                             },
                             {
-                                label: 'Temp. Máx. (°C)',
-                                data: filasSemanaActual.map(f => f.tempMax !== null ? Number(f.tempMax.toFixed(1)) : null),
+                                type: 'bar',
+                                label: 'Hrs Críticas (≥26°C / >80% HR)',
+                                data: filasSemanaActual.map(f => f.horasMonitoreadas > 0 ? f.horasCrit : null),
+                                backgroundColor: 'rgba(255, 69, 58, 0.28)',
                                 borderColor: '#FF453A',
-                                backgroundColor: '#FF453A',
-                                borderWidth: 1.8,
-                                tension: 0.3,
-                                pointRadius: 2.5,
-                                spanGaps: true,
+                                borderWidth: 1,
+                                borderRadius: 4,
                                 yAxisID: 'y1'
                             }
                         ]
                     },
-                    options: baseDualOptions('Postura (%)', 50, 100, 'Temp. Máx (°C)', 20, 32)
+                    options: baseDualOptions('Postura (%)', 50, 100, 'Horas Críticas (h)', 0, null)
                 });
 
                 chartCruceAguaInst = new Chart(ctx2, {
@@ -742,7 +769,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
             const sems = PRODUCCION_DATA.semanas;
             const labelsSem = sems.map(s => `${s.etiqueta} (${formatearFechaDiaMes(s.inicio)}–${formatearFechaDiaMes(s.fin)})`);
 
-            const seriePostReal = [], seriePostStd = [], serieTempSem = [], serieJavasSem = [];
+            const seriePostReal = [], seriePostStd = [], serieTempSem = [], serieJavasSem = [], serieHrsCritSem = [];
 
             sems.forEach(s => {
                 const sub = filasTodasSemanas.filter(f => f.numSem === s.numSem && f.avesActual > 0);
@@ -759,6 +786,9 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 const subClima = filasTodasSemanas.filter(f => f.numSem === s.numSem && f.tempProm !== null);
                 serieTempSem.push(subClima.length
                     ? Number((subClima.reduce((a, b) => a + b.tempProm, 0) / subClima.length).toFixed(1))
+                    : null);
+                serieHrsCritSem.push(subClima.length
+                    ? Number((subClima.reduce((a, b) => a + (b.horasCrit || 0), 0) / subClima.length).toFixed(1))
                     : null);
             });
 
@@ -819,18 +849,18 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                             yAxisID: 'y'
                         },
                         {
-                            label: 'Temp. Interior Prom. (°C)',
-                            data: serieTempSem,
-                            borderColor: '#FF9F0A',
-                            backgroundColor: '#FF9F0A',
-                            borderWidth: 2,
-                            tension: 0.3,
-                            pointRadius: 3.5,
+                            type: 'bar',
+                            label: 'Hrs Críticas Prom. / Galpón',
+                            data: serieHrsCritSem,
+                            backgroundColor: 'rgba(255, 69, 58, 0.28)',
+                            borderColor: '#FF453A',
+                            borderWidth: 1,
+                            borderRadius: 4,
                             yAxisID: 'y1'
                         }
                     ]
                 },
-                options: baseDualOptions('Javas / día', null, null, 'Temp. Prom (°C)', 18, 28)
+                options: baseDualOptions('Javas / día', null, null, 'Hrs Críticas Prom. (h)', 0, null)
             });
         }
 

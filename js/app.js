@@ -204,16 +204,23 @@ function recargarDatosEnVivo() {
                 restaurarProduccionDesdeStorage();
 
                 const params = new URLSearchParams(window.location.search);
+                const vistaParam = (params.get('vista') || '').toLowerCase();
                 const zonaParam = (params.get('zona') || '').toLowerCase();
                 const galponParam = params.get('galpon');
+
+                if (vistaParam === 'cruce' && typeof cambiarVistaPrincipal === 'function') {
+                    cambiarVistaPrincipal('cruce');
+                }
 
                 if (zonaParam === 'arias') aplicarPreset('Arias');
                 else if (zonaParam === 'castillo') aplicarPreset('Castillo');
 
                 if (galponParam) {
                     const numObj = obtenerNumGalpon(galponParam);
-                    const encontrado = CATALOGO_GALPONES.find(g => obtenerNumGalpon(g) === numObj && galponesConDatos.has(g));
-                    if (encontrado) setTimeout(() => abrirModalGalpon(encontrado), 150);
+                    const encontrado = CATALOGO_GALPONES.find(g => obtenerNumGalpon(g) === numObj);
+                    if (encontrado) {
+                        setTimeout(() => abrirModalGalpon(encontrado), 180);
+                    }
                 }
             } else {
                 poblarSelectorDias(selectMes.value, false);
