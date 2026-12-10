@@ -1,0 +1,837 @@
+function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
+            const isDark = document.documentElement.classList.contains('dark');
+            const gridColor = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)';
+            const tickColor = '#8E8E93';
+
+            return {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: {
+                        display: mostrarLeyenda,
+                        position: 'bottom',
+                        labels: {
+                            color: tickColor,
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            boxWidth: 6,
+                            padding: 12,
+                            font: { size: 11, family: '-apple-system, BlinkMacSystemFont, Inter, sans-serif' }
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: isDark ? 'rgba(28, 28, 30, 0.94)' : 'rgba(255, 255, 255, 0.96)',
+                        titleColor: isDark ? '#FFFFFF' : '#18181B',
+                        bodyColor: isDark ? '#E4E4E7' : '#3F3F46',
+                        borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)',
+                        borderWidth: 1,
+                        cornerRadius: 12,
+                        padding: 10,
+                        boxPadding: 4,
+                        usePointStyle: true,
+                        callbacks: {
+                            title(items) {
+                                const idx = items[0]?.dataIndex ?? 0;
+                                return rawLabels && rawLabels[idx] ? rawLabels[idx] : items[0]?.label;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        border: { display: false },
+                        ticks: { color: tickColor, maxTicksLimit: 10, font: { size: 10 } }
+                    },
+                    y: {
+                        grid: { color: gridColor },
+                        border: { display: false },
+                        ticks: { color: tickColor, font: { size: 10 } },
+                        suggestedMin: minY,
+                        suggestedMax: maxY
+                    }
+                }
+            };
+        }
+
+        function crearPluginUmbrales(valorPrev, valorCrit) {
+            return {
+                id: 'umbralesApple',
+                afterDraw(chart) {
+                    const { ctx, chartArea: { left, right, top, bottom }, scales: { y } } = chart;
+                    const lineas = [
+                        { val: valorPrev, color: 'rgba(255, 159, 10, 0.45)' },
+                        { val: valorCrit, color: 'rgba(255, 69, 58, 0.6)' }
+                    ];
+                    lineas.forEach(l => {
+                        const yPos = y.getPixelForValue(l.val);
+                        if (yPos >= top && yPos <= bottom) {
+                            ctx.save();
+                            ctx.beginPath();
+                            ctx.moveTo(left, yPos);
+                            ctx.lineTo(right, yPos);
+                            ctx.lineWidth = 1;
+                            ctx.strokeStyle = l.color;
+                            ctx.setLineDash([4, 4]);
+                            ctx.stroke();
+                            ctx.restore();
+                        }
+                    });
+                }
+            };
+        }
+
+        function renderizarGraficos(filtrados, seleccionados) {
+            const ctxTemp = document.getElementById('chartTemp').getContext('2d');
+            const ctxHum = document.getElementById('chartHum').getContext('2d');
+            if (chartTempInstance) chartTempInstance.destroy();
+            if (chartHumInstance) chartHumInstance.destroy();
+
+            if (tipoGraficoActual === 'barras') {
+                const labels = seleccionados.map(g => g.replace('Galpón ', 'G'));
+                const ultimosTemp = seleccionados.map(g => {
+                    const arr = filtrados.filter(r => r.galpon === g && r.temp !== null);
+                    return arr.length ? arr[arr.length - 1].temp : null;
+                });
+                const ultimosExt = seleccionados.map(g => {
+                    const arr = filtrados.filter(r => r.galpon === g && r.ext !== null);
+                    return arr.length ? arr[arr.length - 1].ext : null;
+                });
+                const ultimosHum = seleccionados.map(g => {
+                    const arr = filtrados.filter(r => r.galpon === g && r.hum !== null);
+                    return arr.length ? arr[arr.length - 1].hum : null;
+                });
+
+                chartTempInstance = new Chart(ctxTemp, {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [
+                            {
+                                label: 'Interior (°C)',
+                                data: ultimosTemp,
+                                backgroundColor: ultimosTemp.map(v => {
+                                    if (v === null) return '#8E8E93';
+                                    if (v >= UMBRAL_TEMP_CRIT) return '#FF453A';
+                                    if (v > UMBRAL_TEMP_PREV) return '#FF9F0A';
+                                    return '#30D158';
+                                }),
+                                borderRadius: 6,
+                                maxBarThickness: 22
+                            },
+                            {
+                                label: 'Exterior (°C)',
+                                data: ultimosExt,
+                                backgroundColor: 'rgba(142, 142, 147, 0.35)',
+                                borderRadius: 6,
+                                maxBarThickness: 16
+                            }
+                        ]
+                    },
+                    options: getChartBaseOptions(18, 32, seleccionados, true),
+                    plugins: [crearPluginUmbrales(UMBRAL_TEMP_PREV, UMBRAL_TEMP_CRIT)]
+                });
+
+                chartHumInstance = new Chart(ctxHum, {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Humedad (%)',
+                            data: ultimosHum,
+                            backgroundColor: ultimosHum.map(v => {
+                                if (v === null) return '#8E8E93';
+                                if (v > UMBRAL_HUM_CRIT) return '#FF453A';
+                                if (v > UMBRAL_HUM_PREV) return '#FF9F0A';
+                                return '#0A84FF';
+                            }),
+                            borderRadius: 6,
+                            maxBarThickness: 24
+                        }]
+                    },
+                    options: getChartBaseOptions(50, 95, seleccionados, false),
+                    plugins: [crearPluginUmbrales(UMBRAL_HUM_PREV, UMBRAL_HUM_CRIT)]
+                });
+                return;
+            }
+
+            const tiemposSet = new Set();
+            const idxGalponTiempo = new Map();
+            const idxPorTiempo = new Map();
+
+            filtrados.forEach(r => {
+                const tKey = `${r.fecha} ${r.hora.slice(0, 5)}`;
+                tiemposSet.add(tKey);
+                idxGalponTiempo.set(`${r.galpon}|${tKey}`, r);
+                let bucket = idxPorTiempo.get(tKey);
+                if (!bucket) {
+                    bucket = { exts: [], temps: [], hums: [] };
+                    idxPorTiempo.set(tKey, bucket);
+                }
+                if (r.ext !== null) bucket.exts.push(r.ext);
+                if (r.temp !== null) bucket.temps.push(r.temp);
+                if (r.hum !== null) bucket.hums.push(r.hum);
+            });
+
+            const rawLabels = Array.from(tiemposSet).sort();
+            const labels = formatearEjeTiempo(rawLabels);
+
+            const serieExterior = rawLabels.map(t => {
+                const vals = idxPorTiempo.get(t)?.exts || [];
+                if (!vals.length) return null;
+                return Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1));
+            });
+
+            if (tipoGraficoActual === 'banda') {
+                const calcStats = campo => rawLabels.map(t => {
+                    const b = idxPorTiempo.get(t);
+                    const vals = b ? (campo === 'temp' ? b.temps : b.hums) : [];
+                    if (!vals.length) return { min: null, avg: null, max: null };
+                    const sum = vals.reduce((a, b) => a + b, 0);
+                    return {
+                        min: Math.min(...vals),
+                        avg: Number((sum / vals.length).toFixed(1)),
+                        max: Math.max(...vals)
+                    };
+                });
+
+                const statsT = calcStats('temp');
+                const statsH = calcStats('hum');
+
+                chartTempInstance = new Chart(ctxTemp, {
+                    type: 'line',
+                    data: {
+                        labels,
+                        datasets: [
+                            {
+                                label: 'Máximo Interior',
+                                data: statsT.map(s => s.max),
+                                borderColor: 'rgba(255, 69, 58, 0.55)',
+                                backgroundColor: 'rgba(255, 159, 10, 0.14)',
+                                borderWidth: 1.2,
+                                borderDash: [3, 3],
+                                fill: '+2',
+                                tension: 0.35,
+                                pointRadius: 0,
+                                spanGaps: true
+                            },
+                            {
+                                label: 'Promedio Interior',
+                                data: statsT.map(s => s.avg),
+                                borderColor: '#FF9F0A',
+                                backgroundColor: '#FF9F0A',
+                                borderWidth: 2.5,
+                                tension: 0.35,
+                                pointRadius: 0,
+                                pointHoverRadius: 5,
+                                spanGaps: true
+                            },
+                            {
+                                label: 'Mínimo Interior',
+                                data: statsT.map(s => s.min),
+                                borderColor: 'rgba(48, 209, 88, 0.55)',
+                                borderWidth: 1.2,
+                                borderDash: [3, 3],
+                                fill: false,
+                                tension: 0.35,
+                                pointRadius: 0,
+                                spanGaps: true
+                            },
+                            {
+                                label: 'Exterior Ref.',
+                                data: serieExterior,
+                                borderColor: '#8E8E93',
+                                backgroundColor: '#8E8E93',
+                                borderWidth: 1.8,
+                                borderDash: [5, 4],
+                                tension: 0.35,
+                                pointRadius: 0,
+                                pointHoverRadius: 4,
+                                spanGaps: true
+                            }
+                        ]
+                    },
+                    options: getChartBaseOptions(18, 32, rawLabels, true),
+                    plugins: [crearPluginUmbrales(UMBRAL_TEMP_PREV, UMBRAL_TEMP_CRIT)]
+                });
+
+                chartHumInstance = new Chart(ctxHum, {
+                    type: 'line',
+                    data: {
+                        labels,
+                        datasets: [
+                            {
+                                label: 'Máximo',
+                                data: statsH.map(s => s.max),
+                                borderColor: 'rgba(255, 69, 58, 0.5)',
+                                backgroundColor: 'rgba(10, 132, 255, 0.14)',
+                                borderWidth: 1.2,
+                                borderDash: [3, 3],
+                                fill: '+2',
+                                tension: 0.35,
+                                pointRadius: 0,
+                                spanGaps: true
+                            },
+                            {
+                                label: 'Promedio Grupo',
+                                data: statsH.map(s => s.avg),
+                                borderColor: '#0A84FF',
+                                backgroundColor: '#0A84FF',
+                                borderWidth: 2.5,
+                                tension: 0.35,
+                                pointRadius: 0,
+                                pointHoverRadius: 5,
+                                spanGaps: true
+                            },
+                            {
+                                label: 'Mínimo',
+                                data: statsH.map(s => s.min),
+                                borderColor: 'rgba(142, 142, 147, 0.5)',
+                                borderWidth: 1.2,
+                                borderDash: [3, 3],
+                                fill: false,
+                                tension: 0.35,
+                                pointRadius: 0,
+                                spanGaps: true
+                            }
+                        ]
+                    },
+                    options: getChartBaseOptions(55, 93, rawLabels, true),
+                    plugins: [crearPluginUmbrales(UMBRAL_HUM_PREV, UMBRAL_HUM_CRIT)]
+                });
+                return;
+            }
+
+            const datasetsTemp = [
+                {
+                    label: 'Exterior',
+                    data: serieExterior,
+                    borderColor: '#8E8E93',
+                    backgroundColor: '#8E8E93',
+                    borderWidth: 1.8,
+                    borderDash: [5, 4],
+                    tension: 0.35,
+                    pointRadius: 0,
+                    pointHoverRadius: 4,
+                    spanGaps: true
+                }
+            ];
+            const datasetsHum = [];
+
+            seleccionados.forEach((g, idx) => {
+                const color = applePalette[idx % applePalette.length];
+                const estilo = {
+                    label: g.replace('Galpón ', 'G'),
+                    borderColor: color,
+                    backgroundColor: color,
+                    borderWidth: 2,
+                    tension: 0.35,
+                    pointRadius: 0,
+                    pointHoverRadius: 5,
+                    spanGaps: true
+                };
+
+                datasetsTemp.push({
+                    ...estilo,
+                    data: rawLabels.map(t => {
+                        const f = idxGalponTiempo.get(`${g}|${t}`);
+                        return f ? f.temp : null;
+                    })
+                });
+
+                datasetsHum.push({
+                    ...estilo,
+                    data: rawLabels.map(t => {
+                        const f = idxGalponTiempo.get(`${g}|${t}`);
+                        return f ? f.hum : null;
+                    })
+                });
+            });
+
+            chartTempInstance = new Chart(ctxTemp, {
+                type: 'line',
+                data: { labels, datasets: datasetsTemp },
+                options: getChartBaseOptions(18, 32, rawLabels, true),
+                plugins: [crearPluginUmbrales(UMBRAL_TEMP_PREV, UMBRAL_TEMP_CRIT)]
+            });
+
+            chartHumInstance = new Chart(ctxHum, {
+                type: 'line',
+                data: { labels, datasets: datasetsHum },
+                options: getChartBaseOptions(55, 92, rawLabels, true),
+                plugins: [crearPluginUmbrales(UMBRAL_HUM_PREV, UMBRAL_HUM_CRIT)]
+            });
+        }
+
+        // --- VISTA 2: CRUCE CLIMA × PRODUCCIÓN ---
+        function obtenerRegistrosCruceFiltrados() {
+            const semFiltro = document.getElementById('filtro-semana').value;
+            const seleccionadosTodos = CATALOGO_GALPONES.filter(g => galponesActivos.has(g));
+            const semanasElegidas = semFiltro === 'todas'
+                ? PRODUCCION_DATA.semanas
+                : PRODUCCION_DATA.semanas.filter(s => String(s.numSem) === semFiltro);
+
+            const filas = [];
+            semanasElegidas.forEach(sem => {
+                seleccionadosTodos.forEach(g => {
+                    const num = obtenerNumGalpon(g);
+                    const prod = PRODUCCION_DATA.consolidado.find(p => p.numSem === sem.numSem && p.numGalpon === num);
+                    const regsClima = (window.REGISTROS_GLOBALES || []).filter(r =>
+                        r.galpon === g && r.fecha >= sem.inicio && r.fecha <= sem.fin
+                    );
+
+                    const temps = regsClima.map(r => r.temp).filter(v => v !== null);
+                    const exts = regsClima.map(r => r.ext).filter(v => v !== null);
+                    const hums = regsClima.map(r => r.hum).filter(v => v !== null);
+                    const alertasCrit = regsClima.filter(r => r.temp !== null && r.temp >= UMBRAL_TEMP_CRIT).length;
+
+                    const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+
+                    filas.push({
+                        numSem: sem.numSem,
+                        etiquetaSem: sem.etiqueta,
+                        textoRango: sem.textoRango,
+                        numGalpon: num,
+                        galpon: g,
+                        zona: num <= 9 ? 'Arias' : 'Castillo',
+                        estadoOperativo: prod ? prod.estadoOperativo : (num === 18 ? 'sin_metricas' : 'sin_datos'),
+                        etiquetaEstado: prod ? prod.etiquetaEstado : (num === 18 ? 'Sin métricas' : 'Sin registro'),
+                        linea: prod ? prod.linea : '—',
+                        fase: prod ? prod.fase : '—',
+                        edadSem: prod ? prod.edadSem : null,
+                        avesActual: prod ? prod.avesActual : 0,
+                        postStd: prod ? prod.postStd : null,
+                        postSem: prod ? prod.postSem : null,
+                        difPost: prod ? prod.difPost : null,
+                        muertos: prod ? prod.muertos : 0,
+                        mortSemPct: prod ? prod.mortSemPct : null,
+                        graSem: prod ? prod.graSem : null,
+                        convReal: prod ? prod.convReal : null,
+                        aguaMl: prod ? prod.aguaMl : null,
+                        pesoHuevoReal: prod ? prod.pesoHuevoReal : null,
+                        javasDiarias: prod ? prod.javasDiarias : 0,
+                        tempProm: avg(temps),
+                        tempMin: temps.length ? Math.min(...temps) : null,
+                        tempMax: temps.length ? Math.max(...temps) : null,
+                        extProm: avg(exts),
+                        humProm: avg(hums),
+                        humMax: hums.length ? Math.max(...hums) : null,
+                        alertasCrit,
+                        lecturasClima: regsClima.length
+                    });
+                });
+            });
+
+            return filas;
+        }
+
+        function renderizarVistaCruce() {
+            const empty = document.getElementById('cruce-empty-state');
+            const cont = document.getElementById('cruce-contenido-activo');
+
+            if (!PRODUCCION_DATA.semanas.length) {
+                empty.classList.remove('hidden');
+                cont.classList.add('hidden');
+                return;
+            }
+
+            empty.classList.add('hidden');
+            cont.classList.remove('hidden');
+
+            const filas = obtenerRegistrosCruceFiltrados();
+            const semFiltro = document.getElementById('filtro-semana').value;
+
+            const ultimaSemNum = semFiltro === 'todas'
+                ? PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1].numSem
+                : parseInt(semFiltro, 10);
+
+            const filasUltimaSem = filas.filter(f => f.numSem === ultimaSemNum);
+            const activasProd = filasUltimaSem.filter(f => f.avesActual > 0);
+
+            const totalAves = activasProd.reduce((acc, f) => acc + f.avesActual, 0);
+            const totalJavas = activasProd.reduce((acc, f) => acc + f.javasDiarias, 0);
+            const totalMuertos = activasProd.reduce((acc, f) => acc + f.muertos, 0);
+
+            const pondProd = campo => {
+                let s = 0, w = 0;
+                activasProd.forEach(f => {
+                    if (f[campo] !== null && f.avesActual > 0) {
+                        s += f[campo] * f.avesActual;
+                        w += f.avesActual;
+                    }
+                });
+                return w > 0 ? s / w : null;
+            };
+
+            const postRealProm = pondProd('postSem');
+            const postStdProm = pondProd('postStd');
+            const pesoHuevoProm = pondProd('pesoHuevoReal');
+            const aguaProm = pondProd('aguaMl');
+            const convProm = pondProd('convReal');
+            const mortPct = totalAves > 0 ? (totalMuertos / (totalAves + totalMuertos)) * 100 : null;
+
+            document.getElementById('cruce-tag-lotes').textContent =
+                `${activasProd.length} galpones en producción (${PRODUCCION_DATA.semanas.find(s => s.numSem === ultimaSemNum)?.etiqueta || ''})`;
+            document.getElementById('prod-kpi-aves').textContent = totalAves.toLocaleString('es-PE');
+            const sinAvesTxt = filasUltimaSem.filter(f => f.avesActual <= 0).map(f => f.galpon.replace('Galpón ', 'G') + ' (' + f.etiquetaEstado.toLowerCase() + ')').join(' · ');
+            document.getElementById('prod-kpi-aves-sub').textContent = sinAvesTxt || 'Todos los galpones filtrados activos';
+
+            document.getElementById('prod-kpi-postura').textContent = postRealProm !== null ? `${postRealProm.toFixed(2)}%` : '—';
+            if (postRealProm !== null && postStdProm !== null) {
+                const dif = postRealProm - postStdProm;
+                document.getElementById('prod-kpi-postura-sub').textContent =
+                    `Std: ${postStdProm.toFixed(2)}% · Dif: ${dif >= 0 ? '+' : ''}${dif.toFixed(2)} pp`;
+            } else {
+                document.getElementById('prod-kpi-postura-sub').textContent = 'Sin estándar';
+            }
+
+            document.getElementById('prod-kpi-javas').textContent = `${Math.round(totalJavas).toLocaleString('es-PE')} javas/d`;
+            document.getElementById('prod-kpi-huevo').textContent =
+                pesoHuevoProm !== null ? `Peso huevo prom.: ${pesoHuevoProm.toFixed(2)} g` : 'Peso huevo: —';
+
+            document.getElementById('prod-kpi-mort').textContent = mortPct !== null ? `${mortPct.toFixed(2)}%` : '—';
+            document.getElementById('prod-kpi-agua').textContent =
+                `Agua: ${aguaProm !== null ? Math.round(aguaProm) + ' ml' : '—'} · Conv: ${convProm !== null ? convProm.toFixed(2) : '—'}`;
+
+            const regsClimaPer = obtenerRegistrosClimaFiltrados(true);
+            const tempsC = regsClimaPer.map(r => r.temp).filter(v => v !== null);
+            const extsC = regsClimaPer.map(r => r.ext).filter(v => v !== null);
+            const humsC = regsClimaPer.map(r => r.hum).filter(v => v !== null);
+            const critC = regsClimaPer.filter(r => r.temp !== null && r.temp >= UMBRAL_TEMP_CRIT).length;
+
+            const promTC = tempsC.length ? tempsC.reduce((a, b) => a + b, 0) / tempsC.length : null;
+            const promEC = extsC.length ? extsC.reduce((a, b) => a + b, 0) / extsC.length : null;
+            const promHC = humsC.length ? humsC.reduce((a, b) => a + b, 0) / humsC.length : null;
+
+            const galpCalor = [...filasUltimaSem]
+                .filter(f => f.tempMax !== null)
+                .sort((a, b) => b.tempMax - a.tempMax)[0];
+
+            document.getElementById('cruce-tag-clima').textContent = `${regsClimaPer.length.toLocaleString('es-PE')} lecturas`;
+            document.getElementById('cruce-kpi-temp').textContent = promTC !== null ? `${promTC.toFixed(1)}°C` : '—';
+            document.getElementById('cruce-kpi-temp-rango').textContent = tempsC.length
+                ? `Mín ${Math.min(...tempsC).toFixed(1)}° · Máx ${Math.max(...tempsC).toFixed(1)}°`
+                : 'Sin lecturas';
+
+            if (promTC !== null && promEC !== null) {
+                const d = promTC - promEC;
+                document.getElementById('cruce-kpi-delta').textContent = `${d >= 0 ? '+' : ''}${d.toFixed(1)}°C`;
+                document.getElementById('cruce-kpi-ext').textContent = `Exterior prom.: ${promEC.toFixed(1)}°C`;
+            } else {
+                document.getElementById('cruce-kpi-delta').textContent = '—';
+                document.getElementById('cruce-kpi-ext').textContent = 'Exterior prom.: —';
+            }
+
+            document.getElementById('cruce-kpi-hum').textContent = promHC !== null ? `${Math.round(promHC)}%` : '—';
+            document.getElementById('cruce-kpi-hum-max').textContent = humsC.length
+                ? `Máx. período: ${Math.round(Math.max(...humsC))}%`
+                : 'Máx. período: —';
+
+            document.getElementById('cruce-kpi-alertas').textContent = `${critC} lecturas`;
+            document.getElementById('cruce-kpi-galpon-calor').textContent = galpCalor
+                ? `Pico: ${galpCalor.galpon.replace('Galpón ', 'G')} (${galpCalor.tempMax.toFixed(1)}°C)`
+                : 'Mayor temp.: —';
+
+            const tbody = document.getElementById('tabla-cruce-body');
+            tbody.innerHTML = '';
+
+            filasUltimaSem.forEach(f => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-black/[0.03] dark:hover:bg-white/[0.05] transition-colors cursor-pointer';
+                tr.onclick = () => abrirModalGalpon(f.galpon);
+
+                let badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-apple-green/15 text-apple-green">Activo</span>`;
+                if (f.estadoOperativo === 'limpieza') {
+                    badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-apple-orange/15 text-apple-orangeLight dark:text-apple-orange">En limpieza</span>`;
+                } else if (f.estadoOperativo === 'sin_metricas') {
+                    badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-500/15 text-zinc-400">Sin métricas</span>`;
+                } else if (f.estadoOperativo === 'venta') {
+                    badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-500/15 text-purple-400">En venta</span>`;
+                }
+
+                const clasePost = f.difPost !== null
+                    ? (f.difPost >= 0 ? 'text-apple-green font-semibold' : (f.difPost < -5 ? 'text-apple-red font-semibold' : 'text-apple-orange font-semibold'))
+                    : 'text-apple-grayText';
+
+                const claseTMax = f.tempMax !== null && f.tempMax >= UMBRAL_TEMP_CRIT
+                    ? 'text-apple-red font-bold'
+                    : (f.tempMax !== null && f.tempMax > UMBRAL_TEMP_PREV ? 'text-apple-orange font-semibold' : '');
+
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-semibold" title="${escapeHtml(f.linea)} · ${escapeHtml(f.fase)}">${escapeHtml(f.galpon.replace('Galpón ', 'G'))} <span class="text-[10px] font-normal text-apple-grayText">${escapeHtml(f.zona)}</span></td>
+                    <td class="py-3 px-3">${badgeHtml}</td>
+                    <td class="py-3 px-3 text-right font-mono tabular-nums">${f.avesActual > 0 ? f.avesActual.toLocaleString('es-PE') : '0'}</td>
+                    <td class="py-3 px-3 text-right font-mono tabular-nums ${clasePost}">${f.postSem !== null ? f.postSem.toFixed(1) + '%' : '—'}</td>
+                    <td class="py-3 px-3 text-right font-mono text-apple-grayText tabular-nums">${f.postStd !== null ? f.postStd.toFixed(1) + '%' : '—'}</td>
+                    <td class="py-3 px-3 text-right font-mono tabular-nums">${f.javasDiarias > 0 ? Math.round(f.javasDiarias).toLocaleString('es-PE') : '—'}</td>
+                    <td class="py-3 px-3 text-right font-mono tabular-nums">${f.mortSemPct !== null ? f.mortSemPct.toFixed(2) + '%' : '—'}</td>
+                    <td class="py-3 px-3 text-right font-mono text-apple-blue tabular-nums">${f.aguaMl !== null ? Math.round(f.aguaMl) : '—'}</td>
+                    <td class="py-3 px-3 text-right font-mono tabular-nums">${f.tempProm !== null ? f.tempProm.toFixed(1) + '°' : '—'}</td>
+                    <td class="py-3 px-3 text-right font-mono tabular-nums ${claseTMax}">${f.tempMax !== null ? f.tempMax.toFixed(1) + '°' : '—'}</td>
+                    <td class="py-3 px-4 text-right font-mono text-apple-grayText tabular-nums">${f.humProm !== null ? Math.round(f.humProm) + '%' : '—'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            renderizarGraficosCruce(filas, filasUltimaSem);
+        }
+
+        function renderizarGraficosCruce(filasTodasSemanas, filasSemanaActual) {
+            const ctx1 = document.getElementById('chartCrucePostura').getContext('2d');
+            const ctx2 = document.getElementById('chartCruceAgua').getContext('2d');
+            if (chartCrucePosturaInst) chartCrucePosturaInst.destroy();
+            if (chartCruceAguaInst) chartCruceAguaInst.destroy();
+
+            const isDark = document.documentElement.classList.contains('dark');
+            const gridColor = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)';
+            const tickColor = '#8E8E93';
+
+            const baseDualOptions = (titleY1, min1, max1, titleY2, min2, max2) => ({
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            color: tickColor,
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            boxWidth: 6,
+                            padding: 12,
+                            font: { size: 11 }
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: isDark ? 'rgba(28, 28, 30, 0.94)' : 'rgba(255, 255, 255, 0.96)',
+                        titleColor: isDark ? '#FFFFFF' : '#18181B',
+                        bodyColor: isDark ? '#E4E4E7' : '#3F3F46',
+                        borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)',
+                        borderWidth: 1,
+                        cornerRadius: 12,
+                        padding: 10
+                    }
+                },
+                scales: {
+                    x: { grid: { display: false }, border: { display: false }, ticks: { color: tickColor, font: { size: 10 } } },
+                    y: {
+                        position: 'left',
+                        grid: { color: gridColor },
+                        border: { display: false },
+                        ticks: { color: tickColor, font: { size: 10 } },
+                        ...(min1 !== null && min1 !== undefined ? { suggestedMin: min1 } : {}),
+                        ...(max1 !== null && max1 !== undefined ? { suggestedMax: max1 } : {}),
+                        title: { display: true, text: titleY1, color: tickColor, font: { size: 10 } }
+                    },
+                    y1: {
+                        position: 'right',
+                        grid: { drawOnChartArea: false },
+                        border: { display: false },
+                        ticks: { color: tickColor, font: { size: 10 } },
+                        ...(min2 !== null && min2 !== undefined ? { suggestedMin: min2 } : {}),
+                        ...(max2 !== null && max2 !== undefined ? { suggestedMax: max2 } : {}),
+                        title: { display: true, text: titleY2, color: tickColor, font: { size: 10 } }
+                    }
+                }
+            });
+
+            if (modoGraficoCruce === 'galpon') {
+                document.getElementById('titulo-cruce-g1').textContent = '% Postura Real vs. Estándar y Temp. Máx.';
+                document.getElementById('desc-cruce-g1').textContent = 'Líneas limpias por galpón activo (G02 limpieza y G18 sin datos omitidos)';
+                document.getElementById('titulo-cruce-g2').textContent = 'Temp. Promedio y Consumo de Agua (ml/ave)';
+                document.getElementById('desc-cruce-g2').textContent = 'Relación térmica e hídrica por galpón';
+
+                const labels = filasSemanaActual.map(f => f.galpon.replace('Galpón ', 'G'));
+
+                chartCrucePosturaInst = new Chart(ctx1, {
+                    type: 'line',
+                    data: {
+                        labels,
+                        datasets: [
+                            {
+                                label: '% Postura Real',
+                                data: filasSemanaActual.map(f => f.postSem !== null ? Number(f.postSem.toFixed(2)) : null),
+                                borderColor: '#FF9F0A',
+                                backgroundColor: '#FF9F0A',
+                                borderWidth: 2.4,
+                                tension: 0.3,
+                                pointRadius: 3,
+                                spanGaps: true,
+                                yAxisID: 'y'
+                            },
+                            {
+                                label: '% Postura Estándar',
+                                data: filasSemanaActual.map(f => (f.avesActual > 0 && f.postStd !== null) ? Number(f.postStd.toFixed(2)) : null),
+                                borderColor: '#30D158',
+                                backgroundColor: '#30D158',
+                                borderWidth: 1.8,
+                                borderDash: [4, 4],
+                                tension: 0.3,
+                                pointRadius: 2,
+                                spanGaps: true,
+                                yAxisID: 'y'
+                            },
+                            {
+                                label: 'Temp. Máx. (°C)',
+                                data: filasSemanaActual.map(f => f.tempMax !== null ? Number(f.tempMax.toFixed(1)) : null),
+                                borderColor: '#FF453A',
+                                backgroundColor: '#FF453A',
+                                borderWidth: 1.8,
+                                tension: 0.3,
+                                pointRadius: 2.5,
+                                spanGaps: true,
+                                yAxisID: 'y1'
+                            }
+                        ]
+                    },
+                    options: baseDualOptions('Postura (%)', 50, 100, 'Temp. Máx (°C)', 20, 32)
+                });
+
+                chartCruceAguaInst = new Chart(ctx2, {
+                    type: 'line',
+                    data: {
+                        labels,
+                        datasets: [
+                            {
+                                label: 'Consumo Agua (ml/ave)',
+                                data: filasSemanaActual.map(f => f.aguaMl !== null ? Math.round(f.aguaMl) : null),
+                                borderColor: '#0A84FF',
+                                backgroundColor: '#0A84FF',
+                                borderWidth: 2.4,
+                                tension: 0.3,
+                                pointRadius: 3,
+                                spanGaps: true,
+                                yAxisID: 'y'
+                            },
+                            {
+                                label: 'Temp. Promedio (°C)',
+                                data: filasSemanaActual.map(f => f.tempProm !== null ? Number(f.tempProm.toFixed(1)) : null),
+                                borderColor: '#FF9F0A',
+                                backgroundColor: '#FF9F0A',
+                                borderWidth: 2,
+                                tension: 0.3,
+                                pointRadius: 2.5,
+                                spanGaps: true,
+                                yAxisID: 'y1'
+                            },
+                            {
+                                label: 'Humedad Prom. (%)',
+                                data: filasSemanaActual.map(f => f.humProm !== null ? Math.round(f.humProm) : null),
+                                borderColor: '#BF5AF2',
+                                backgroundColor: '#BF5AF2',
+                                borderWidth: 1.6,
+                                borderDash: [4, 4],
+                                tension: 0.3,
+                                pointRadius: 2,
+                                spanGaps: true,
+                                yAxisID: 'y1'
+                            }
+                        ]
+                    },
+                    options: baseDualOptions('Consumo Agua (ml/ave)', null, null, 'Temp (°C) / Hum (%)', 15, 95)
+                });
+                return;
+            }
+
+            document.getElementById('titulo-cruce-g1').textContent = 'Evolución Semanal: % Postura Real vs. Estándar';
+            document.getElementById('desc-cruce-g1').textContent = 'Tendencia operativa Sábado → Viernes según semanas cargadas';
+            document.getElementById('titulo-cruce-g2').textContent = 'Evolución Semanal: Temp. Promedio y Javas/día';
+            document.getElementById('desc-cruce-g2').textContent = 'Comportamiento térmico frente a volumen diario de producción';
+
+            const sems = PRODUCCION_DATA.semanas;
+            const labelsSem = sems.map(s => `${s.etiqueta} (${formatearFechaDiaMes(s.inicio)}–${formatearFechaDiaMes(s.fin)})`);
+
+            const seriePostReal = [], seriePostStd = [], serieTempSem = [], serieJavasSem = [];
+
+            sems.forEach(s => {
+                const sub = filasTodasSemanas.filter(f => f.numSem === s.numSem && f.avesActual > 0);
+                let sPR = 0, sPS = 0, w = 0, jTot = 0;
+                sub.forEach(f => {
+                    if (f.postSem !== null) { sPR += f.postSem * f.avesActual; w += f.avesActual; }
+                    if (f.postStd !== null) { sPS += f.postStd * f.avesActual; }
+                    jTot += f.javasDiarias || 0;
+                });
+                seriePostReal.push(w > 0 ? Number((sPR / w).toFixed(2)) : null);
+                seriePostStd.push(w > 0 ? Number((sPS / w).toFixed(2)) : null);
+                serieJavasSem.push(jTot > 0 ? Math.round(jTot) : null);
+
+                const subClima = filasTodasSemanas.filter(f => f.numSem === s.numSem && f.tempProm !== null);
+                serieTempSem.push(subClima.length
+                    ? Number((subClima.reduce((a, b) => a + b.tempProm, 0) / subClima.length).toFixed(1))
+                    : null);
+            });
+
+            chartCrucePosturaInst = new Chart(ctx1, {
+                type: 'line',
+                data: {
+                    labels: labelsSem,
+                    datasets: [
+                        {
+                            label: '% Postura Real Ponderada',
+                            data: seriePostReal,
+                            borderColor: '#FF9F0A',
+                            backgroundColor: '#FF9F0A',
+                            borderWidth: 2.5,
+                            tension: 0.3,
+                            pointRadius: 4,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: '% Postura Estándar',
+                            data: seriePostStd,
+                            borderColor: '#30D158',
+                            backgroundColor: '#30D158',
+                            borderWidth: 2,
+                            borderDash: [4, 4],
+                            tension: 0.3,
+                            pointRadius: 3,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Temp. Interior Prom. (°C)',
+                            data: serieTempSem,
+                            borderColor: '#FF453A',
+                            backgroundColor: '#FF453A',
+                            borderWidth: 2,
+                            tension: 0.3,
+                            pointRadius: 3.5,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: baseDualOptions('Postura (%)', null, null, 'Temp. Prom (°C)', 18, 28)
+            });
+
+            chartCruceAguaInst = new Chart(ctx2, {
+                type: 'line',
+                data: {
+                    labels: labelsSem,
+                    datasets: [
+                        {
+                            label: 'Producción Diaria (Javas/día)',
+                            data: serieJavasSem,
+                            borderColor: '#0A84FF',
+                            backgroundColor: '#0A84FF',
+                            borderWidth: 2.5,
+                            tension: 0.3,
+                            pointRadius: 4,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Temp. Interior Prom. (°C)',
+                            data: serieTempSem,
+                            borderColor: '#FF9F0A',
+                            backgroundColor: '#FF9F0A',
+                            borderWidth: 2,
+                            tension: 0.3,
+                            pointRadius: 3.5,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: baseDualOptions('Javas / día', null, null, 'Temp. Prom (°C)', 18, 28)
+            });
+        }
+
+        // --- MODAL INDIVIDUAL ---
