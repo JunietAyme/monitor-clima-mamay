@@ -1,7 +1,7 @@
-﻿function abrirModalGalpon(galpon) {
+﻿function abrirModalGalpon(galpon, horaObjetivo = null, fechaObjetivo = null) {
             if (!galponesEnLinea.has(galpon) && !galponesConDatos.has(galpon)) return;
             galponModalActual = galpon;
-            renderizarContenidoModal(galpon);
+            renderizarContenidoModal(galpon, horaObjetivo, fechaObjetivo);
             const modal = document.getElementById('modal-galpon');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -28,19 +28,34 @@
             abrirModalGalpon(activosList[nuevoIdx]);
         }
 
-        function renderizarContenidoModal(galpon) {
+        function renderizarContenidoModal(galpon, horaObjetivo = null, fechaObjetivo = null) {
             if (!window.REGISTROS_GLOBALES) return;
             const regs = obtenerRegistrosClimaFiltrados(vistaPrincipalActual === 'cruce').filter(r => r.galpon === galpon);
 
-            const ultimo = regs.length ? regs[regs.length - 1] : null;
+            let ultimo = regs.length ? regs[regs.length - 1] : null;
+            let esHoraPuntual = false;
+            if (horaObjetivo) {
+                const regsHora = regs.filter(r =>
+                    (!fechaObjetivo || r.fecha === fechaObjetivo) &&
+                    r.hora && r.hora.slice(0, 2) === horaObjetivo
+                );
+                if (regsHora.length) {
+                    ultimo = regsHora[regsHora.length - 1];
+                    esHoraPuntual = true;
+                }
+            }
             const num = obtenerNumGalpon(galpon);
             const zona = ultimo ? ultimo.encargado : (num <= 9 ? 'Arias' : 'Castillo');
 
             document.getElementById('modal-titulo').textContent = galpon;
             document.getElementById('modal-zona-badge').textContent = zona;
             document.getElementById('modal-subtitulo').textContent = ultimo
-                ? `Última lectura: ${ultimo.fecha} · ${ultimo.hora.slice(0, 5)}`
-                : 'Sin lecturas en el período seleccionado';
+                ? (esHoraPuntual
+                    ? `Lectura (${horaObjetivo}:00h): ${ultimo.fecha} · ${ultimo.hora.slice(0, 5)}`
+                    : `Última lectura: ${ultimo.fecha} · ${ultimo.hora.slice(0, 5)}`)
+                : (horaObjetivo
+                    ? `Sin lectura para ${fechaObjetivo || ''} · ${horaObjetivo}:00h`
+                    : 'Sin lecturas en el período seleccionado');
 
             document.getElementById('modal-kpi-temp').textContent = ultimo && ultimo.temp !== null ? `${ultimo.temp.toFixed(1)}°C` : '—';
             document.getElementById('modal-kpi-exp').textContent = ultimo && ultimo.exp !== null ? `${ultimo.exp.toFixed(1)}°C` : '—';

@@ -431,7 +431,7 @@ function recargarDatosEnVivo() {
                     const humTxt = info && info.maxHum !== null ? `${info.maxHum}% HR` : '—';
                     const tip = `${g} · ${h}:00h · Sens: ${sensTxt} · Int: ${tempTxt} · Hum: ${humTxt}`;
 
-                    html += `<button type="button" onclick="abrirModalGalpon('${g}')" title="${escapeHtml(tip)}" class="h-5 rounded-[5px] ${colorCls} transition-transform hover:scale-110 focus:outline-none"></button>`;
+                    html += `<button type="button" onclick="abrirModalGalpon('${g}', '${h}', '${fechaObj}')" title="${escapeHtml(tip)}" class="h-5 rounded-[5px] ${colorCls} transition-transform hover:scale-110 focus:outline-none"></button>`;
                 });
             });
 
