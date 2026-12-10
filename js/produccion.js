@@ -358,7 +358,10 @@ function numVal(v) {
 
         async function cargarProduccionCompartida() {
             try {
-                const resp = await fetch(`data/produccion.json?t=${Date.now()}`, { cache: 'no-store' });
+                const urlProd = window.location.protocol === 'file:'
+                    ? `https://junietayme.github.io/monitor-clima-mamay/data/produccion.json?t=${Date.now()}`
+                    : `data/produccion.json?t=${Date.now()}`;
+                const resp = await fetch(urlProd, { cache: 'no-store' });
                 if (!resp.ok) return;
                 const compartido = await resp.json();
                 if (!compartido || !Array.isArray(compartido.detalleLotes) || !compartido.detalleLotes.length) return;
