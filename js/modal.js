@@ -37,12 +37,10 @@
             if (horaObjetivo) {
                 const regsHora = regs.filter(r =>
                     (!fechaObjetivo || r.fecha === fechaObjetivo) &&
-                    r.hora && r.hora.slice(0, 2) === horaObjetivo
+                    r.hora && String(r.hora).split(':')[0].padStart(2, '0') === horaObjetivo
                 );
-                if (regsHora.length) {
-                    ultimo = regsHora[regsHora.length - 1];
-                    esHoraPuntual = true;
-                }
+                ultimo = regsHora.length ? regsHora[regsHora.length - 1] : null;
+                esHoraPuntual = true;
             }
             const num = obtenerNumGalpon(galpon);
             const zona = ultimo ? ultimo.encargado : (num <= 9 ? 'Arias' : 'Castillo');
@@ -58,7 +56,8 @@
                     : 'Sin lecturas en el período seleccionado');
 
             document.getElementById('modal-kpi-temp').textContent = ultimo && ultimo.temp !== null ? `${ultimo.temp.toFixed(1)}°C` : '—';
-            document.getElementById('modal-kpi-exp').textContent = ultimo && ultimo.exp !== null ? `${ultimo.exp.toFixed(1)}°C` : '—';
+            const sensUltimo = ultimo ? sensTemp(ultimo) : null;
+            document.getElementById('modal-kpi-exp').textContent = sensUltimo !== null ? `${sensUltimo.toFixed(1)}°C` : '—';
             document.getElementById('modal-kpi-ext').textContent = ultimo && ultimo.ext !== null ? `${ultimo.ext.toFixed(1)}°C` : '—';
             document.getElementById('modal-kpi-hum').textContent = ultimo && ultimo.hum !== null ? `${ultimo.hum}%` : '—';
 
@@ -132,7 +131,7 @@
                         },
                         {
                             label: 'Sensación',
-                            data: regs.map(r => r.exp),
+                            data: regs.map(r => sensTemp(r)),
                             borderColor: '#0A84FF',
                             backgroundColor: '#0A84FF',
                             borderWidth: 2,

@@ -379,7 +379,7 @@ function recargarDatosEnVivo() {
             const celdas = new Map();
             (window.REGISTROS_GLOBALES || []).forEach(r => {
                 if (r.fecha !== fechaObj || !r.galpon || !r.hora) return;
-                const hh = r.hora.slice(0, 2);
+                const hh = String(r.hora).split(':')[0].padStart(2, '0');
                 const key = `${r.galpon}|${hh}`;
                 const tEfectiva = (r.exp !== null && r.exp !== undefined) ? r.exp : r.temp;
                 const nivel = (tEfectiva === null || tEfectiva === undefined) ? 'sin_dato'

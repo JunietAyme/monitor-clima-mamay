@@ -193,7 +193,7 @@
             <!-- Matriz completa de los 18 Galpones -->
             <div class="pt-3">
                 <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
-                    <span class="text-[11px] font-medium text-apple-grayText">Galpones (G02 en limpieza · G16–G18 sin enlace BFN)</span>
+                    <span class="text-[11px] font-medium text-apple-grayText">Galpones (G16–G18 sin enlace BFN · clic para filtrar)</span>
                     <span id="hint-modo" class="text-[11px] font-semibold text-apple-orangeLight dark:text-apple-orange tabular-nums">15 activos</span>
                 </div>
                 <div id="selector-galpones" class="grid gap-1.5" style="grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));"></div>
@@ -311,7 +311,7 @@
                                 <h4 class="text-sm sm:text-[15px] font-semibold tracking-tight">Temperatura Interior vs. Exterior</h4>
                                 <p id="desc-chart-temp" class="text-[11px] sm:text-xs text-apple-grayText mt-0.5">Evolución en el tiempo (°C)</p>
                             </div>
-                            <span class="px-2 py-0.5 rounded-md bg-rose-500/10 text-[10px] font-semibold text-rose-500">Prev. 23° · Crít. 26°</span>
+                            <span class="px-2 py-0.5 rounded-md bg-rose-500/10 text-[10px] font-semibold text-rose-500">Prev. 26.5° · Crít. 28.0°</span>
                         </div>
                         <div class="h-60 sm:h-72 relative">
                             <canvas id="chartTemp"></canvas>
@@ -533,7 +533,7 @@
                     <div class="px-4 sm:px-6 py-4 border-b border-black/[0.05] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h3 class="text-sm sm:text-[15px] font-semibold tracking-tight">Matriz Consolidada por Galpón</h3>
-                            <p id="subtitulo-tabla-cruce" class="text-[11px] sm:text-xs text-apple-grayText mt-0.5">G14 consolidado (HISEX + HY-LINE) · G02 en limpieza · G18 sin métricas</p>
+                            <p id="subtitulo-tabla-cruce" class="text-[11px] sm:text-xs text-apple-grayText mt-0.5">G14 consolidado (HISEX + HY-LINE) · G18 sin métricas</p>
                         </div>
                     </div>
                     <div class="overflow-x-auto">
@@ -636,7 +636,7 @@
                 <div class="rounded-2xl bg-black/[0.02] dark:bg-black/40 border border-black/[0.05] dark:border-white/[0.06] p-4">
                     <div class="flex items-center justify-between mb-3">
                         <span class="text-xs font-semibold">Perfil Térmico (Interior · Sensación · Exterior)</span>
-                        <span class="text-[10px] font-semibold text-rose-500">Prev. 23° · Crít. 26°</span>
+                        <span class="text-[10px] font-semibold text-rose-500">Prev. 26.5° · Crít. 28.0°</span>
                     </div>
                     <div class="h-56 relative">
                         <canvas id="chartModalDetalle"></canvas>
