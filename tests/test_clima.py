@@ -144,7 +144,12 @@ if __name__ == "__main__":
         app_js = (root / "js" / "app.js").read_text(encoding="utf-8")
         self.assertNotIn("Prev. 23", html)
         self.assertNotIn("G02 en limpieza", html)
+        exp_js = (root / "js" / "export-excel.js").read_text(encoding="utf-8")
+        charts_js = (root / "js" / "charts.js").read_text(encoding="utf-8")
         self.assertNotIn("obtenerNumGalpon(g) !== 2", app_js)
+        self.assertNotIn("f.numGalpon !== 2", charts_js)
+        self.assertNotIn(">23\u00b0", exp_js)
+        self.assertNotIn("\u226526\u00b0", exp_js)
         node_bin = shutil.which("node")
         if node_bin:
             for js_file in sorted((root / "js").glob("*.js")):

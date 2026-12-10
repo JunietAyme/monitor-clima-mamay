@@ -142,7 +142,7 @@
                 estilizarHeaderTabla(wsExec, 5, [
                     'Galpones con Sensor', 'Total Lecturas', 'Temp. Prom. (°C)', 'Temp. Mín. (°C)',
                     'Temp. Máx. (°C)', 'Exterior Prom. (°C)', 'Humedad Prom. (%)',
-                    'Alertas Prev. (>23°)', 'Alertas Crít. (≥26°)'
+                    'Alertas Prev. (≥26.5°)', 'Alertas Crít. (≥28.0°)'
                 ], C_BLUE_DARK);
 
                 const tempsAll = filtrados.map(r => r.temp).filter(v => v !== null);
@@ -201,7 +201,7 @@
 
                     wsExec.mergeCells(filaActual, 1, filaActual, 9);
                     const tProd = wsExec.getCell(filaActual, 1);
-                    tProd.value = '2. RESUMEN PRODUCTIVO (EXCEL SEMANAL SÁB–VIE · EXCLUYE G02 LIMPIEZA Y G18 SIN MÉTRICAS)';
+                    tProd.value = '2. RESUMEN PRODUCTIVO (EXCEL SEMANAL SÁB–VIE · EXCLUYE GALPONES EN LIMPIEZA Y G18 SIN MÉTRICAS)';
                     tProd.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: C_SLATE_DARK } };
                     wsExec.getRow(filaActual).height = 22;
                     filaActual++;
@@ -286,7 +286,7 @@
                     row.height = 21;
                     [
                         `Zona ${zona}`,
-                        zona === 'Arias' ? 'G01 – G09 (G02 limpieza)' : 'G10 – G18 (G18 sin métricas)',
+                        zona === 'Arias' ? 'G01 – G09' : 'G10 – G18 (G18 sin métricas)',
                         avg(tZ),
                         tZ.length ? Math.max(...tZ) : null,
                         hZ.length ? Math.round(avg(hZ)) : null,
@@ -536,7 +536,7 @@
                 if (!incidencias.length) {
                     wsAlert.mergeCells(5, 1, 5, 9);
                     const cOk = wsAlert.getCell(5, 1);
-                    cOk.value = 'Sin incidencias climáticas en el período seleccionado (≤ 23.0°C y ≤ 72%).';
+                    cOk.value = 'Sin incidencias climáticas en el período seleccionado (< 26.5°C y ≤ 72%).';
                     cOk.font = { name: 'Calibri', size: 10.5, italic: true, color: { argb: C_GREEN_TXT } };
                     cOk.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: C_GREEN_BG } };
                     cOk.alignment = { vertical: 'middle', horizontal: 'center' };
@@ -547,8 +547,8 @@
                         row.height = 20;
                         const nivel = nivelPorSensacion(sensTemp(r));
                         const motivos = [];
-                        if (sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_CRIT) motivos.push(`Temp. crítica (${r.temp.toFixed(1)}°C ≥ 26°C)`);
-                        else if (sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_PREV) motivos.push(`Temp. preventiva (${r.temp.toFixed(1)}°C > 23°C)`);
+                        if (sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_CRIT) motivos.push(`Sens. crítica (${sensTemp(r).toFixed(1)}°C ≥ 28.0°C)`);
+                        else if (sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_PREV) motivos.push(`Sens. preventiva (${sensTemp(r).toFixed(1)}°C ≥ 26.5°C)`);
                         if (r.hum !== null && r.hum > UMBRAL_HUM_CRIT) motivos.push(`Humedad crítica (${r.hum}% > 80%)`);
                         else if (r.hum !== null && r.hum > UMBRAL_HUM_PREV) motivos.push(`Humedad preventiva (${r.hum}% > 72%)`);
 

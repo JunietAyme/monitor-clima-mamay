@@ -528,7 +528,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
             const promEC = extsC.length ? extsC.reduce((a, b) => a + b, 0) / extsC.length : null;
             const promHC = humsC.length ? humsC.reduce((a, b) => a + b, 0) / humsC.length : null;
 
-            const filasActivasClima = filasUltimaSem.filter(f => !excluirGalponesLimpieza || f.numGalpon !== 2);
+            const filasActivasClima = filasUltimaSem.filter(f => !excluirGalponesLimpieza || f.horasMonitoreadas > 0);
             const totalHrsCritSem = filasActivasClima.reduce((acc, f) => acc + (f.horasCrit || 0), 0);
             const totalHrsPrevSem = filasActivasClima.reduce((acc, f) => acc + (f.horasPrev || 0), 0);
             const galpCalor = [...filasActivasClima]
