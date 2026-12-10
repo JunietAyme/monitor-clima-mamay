@@ -510,7 +510,7 @@ function recargarDatosEnVivo() {
                             </span>
                         </div>
                         <div class="text-[10px] font-mono text-apple-grayText tabular-nums mt-0.5">
-                            ${num === 2 ? 'En limpieza' : (nivel === 'sin_dato' ? 'Sin lectura / limpieza' : 'Int. ' + (tempVal !== null ? tempVal.toFixed(1) + '°' : '—'))}
+                            ${nivel === 'sin_dato' ? (tieneHistorico ? 'En limpieza / sin dato' : 'Desconectado / sin dato') : 'Int. ' + (tempVal !== null ? tempVal.toFixed(1) + '°' : '—')}
                         </div>
                     </div>
                 `;
