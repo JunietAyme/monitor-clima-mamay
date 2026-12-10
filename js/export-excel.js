@@ -424,7 +424,7 @@
                         'Semana', 'Rango (Sáb–Vie)', 'Zona', 'Galpón', 'Estado', 'Línea',
                         'Aves Actual', '% Postura', '% Std', 'Dif. (pp)', 'Javas/día',
                         'Agua (ml)', 'Temp. Prom (°C)', 'Temp. Máx (°C)', 'Hum. Prom (%)',
-                        'Hrs Críticas', 'Hrs Preventivas'
+                        'Hrs Calor ≥28°C', 'Hrs Calor ≥26.5°C'
                     ], C_SLATE_DARK);
 
                     filasCruce.forEach((f, idx) => {

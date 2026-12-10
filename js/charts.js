@@ -388,9 +388,9 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
 
                     const estadoPorHora = new Map();
                     regsClima.forEach(r => {
-                        if (!r.fecha || !r.hora) return;
-                        const nivelH = clasificarNivel(r.temp, r.hum);
-                        if (nivelH === 'sin_dato') return;
+                        if (!r.fecha || !r.hora || r.temp === null) return;
+                        const tRef = r.exp !== null ? Math.max(r.temp, r.exp) : r.temp;
+                        const nivelH = tRef >= 28.0 ? 'critico' : (tRef >= 26.5 ? 'preventivo' : 'normal');
                         const claveH = `${r.fecha} ${r.hora.slice(0, 2)}`;
                         const prevH = estadoPorHora.get(claveH);
                         if (nivelH === 'critico' || prevH === 'critico') {
@@ -555,7 +555,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 ? `Máx. período: ${Math.round(Math.max(...humsC))}%`
                 : 'Máx. período: —';
 
-            document.getElementById('cruce-kpi-alertas').textContent = `${totalHrsCritSem}h crit · ${totalHrsPrevSem}h prev`;
+            document.getElementById('cruce-kpi-alertas').textContent = `${totalHrsCritSem}h ≥28° · ${totalHrsPrevSem}h ≥26.5°`;
             document.getElementById('cruce-kpi-galpon-calor').textContent = galpCalor
                 ? `Mayor estrés: ${galpCalor.galpon.replace('Galpón ', 'G')} (${galpCalor.horasCrit}h crit · ${galpCalor.tempMax !== null ? galpCalor.tempMax.toFixed(1) + '°C' : '—'})`
                 : 'Mayor estrés: —';
@@ -597,7 +597,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     <td class="py-3 px-3 text-right font-mono tabular-nums">${f.tempProm !== null ? f.tempProm.toFixed(1) + '°' : '—'}</td>
                     <td class="py-3 px-3 text-right font-mono tabular-nums ${claseTMax}">${f.tempMax !== null ? f.tempMax.toFixed(1) + '°' : '—'}</td>
                     <td class="py-3 px-3 text-right font-mono text-apple-grayText tabular-nums">${f.humProm !== null ? Math.round(f.humProm) + '%' : '—'}</td>
-                    <td class="py-3 px-4 text-right font-mono tabular-nums ${f.horasCrit > 0 ? 'text-apple-red font-semibold' : (f.horasPrev > 0 ? 'text-apple-orange' : 'text-apple-grayText')}">${f.horasMonitoreadas > 0 ? `${f.horasCrit}h crit · ${f.horasPrev}h prev` : '—'}</td>
+                    <td class="py-3 px-4 text-right font-mono tabular-nums ${f.horasCrit > 0 ? 'text-apple-red font-semibold' : (f.horasPrev > 0 ? 'text-apple-orange' : 'text-apple-grayText')}">${f.horasMonitoreadas > 0 ? `${f.horasCrit}h ≥28° · ${f.horasPrev}h ≥26.5°` : '—'}</td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -702,7 +702,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                             },
                             {
                                 type: 'bar',
-                                label: 'Hrs Críticas (≥26°C / >80% HR)',
+                                label: 'Hrs Calor Severo (≥28°C)',
                                 data: filasSemanaActual.map(f => f.horasMonitoreadas > 0 ? f.horasCrit : null),
                                 backgroundColor: 'rgba(255, 69, 58, 0.28)',
                                 borderColor: '#FF453A',
