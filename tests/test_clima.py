@@ -136,3 +136,17 @@ class TestMonitorClima(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_frontend_sin_umbrales_viejos_ni_g02_fijo(self):
+        import shutil, subprocess
+        root = Path(__file__).resolve().parent.parent
+        html = (root / "index.html").read_text(encoding="utf-8")
+        app_js = (root / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertNotIn("Prev. 23", html)
+        self.assertNotIn("G02 en limpieza", html)
+        self.assertNotIn("obtenerNumGalpon(g) !== 2", app_js)
+        node_bin = shutil.which("node")
+        if node_bin:
+            for js_file in sorted((root / "js").glob("*.js")):
+                res = subprocess.run([node_bin, "--check", str(js_file)], capture_output=True, text=True)
+                self.assertEqual(res.returncode, 0, f"Error de sintaxis en {js_file.name}: {res.stderr}")

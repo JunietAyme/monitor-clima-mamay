@@ -196,9 +196,15 @@ function recargarDatosEnVivo() {
                 }
             });
 
-            const enLineaOperativos = Array.from(galponesEnLinea).filter(g => obtenerNumGalpon(g) !== 2).length;
+            const conLecturaHoy = new Set(
+                registros
+                    .filter(r => r.fecha === ultimaFechaGlobal && r.galpon && (sensTemp(r) !== null || r.temp !== null || r.hum !== null))
+                    .map(r => r.galpon)
+            );
+            const sinDatoHoy = Math.max(0, galponesEnLinea.size - conLecturaHoy.size);
+            const detalleSinDato = sinDatoHoy > 0 ? ` (${sinDatoHoy} sin dato)` : '';
             document.getElementById('lbl-subtitulo-header').textContent =
-                `Telemetría · ${galponesEnLinea.size} en línea (${enLineaOperativos} prod.) / ${TOTAL_GALPONES_GRANJA} galpones`;
+                `Telemetría · ${conLecturaHoy.size} en línea${detalleSinDato} / ${TOTAL_GALPONES_GRANJA} galpones`;
 
             const selectMes = document.getElementById('filtro-mes');
             const mesPrevio = selectMes.value;

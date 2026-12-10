@@ -1,6 +1,11 @@
-﻿function abrirModalGalpon(galpon, horaObjetivo = null, fechaObjetivo = null) {
+﻿let horaModalActual = null;
+        let fechaModalActual = null;
+
+        function abrirModalGalpon(galpon, horaObjetivo = null, fechaObjetivo = null) {
             if (!galponesEnLinea.has(galpon) && !galponesConDatos.has(galpon)) return;
             galponModalActual = galpon;
+            horaModalActual = horaObjetivo;
+            fechaModalActual = fechaObjetivo;
             renderizarContenidoModal(galpon, horaObjetivo, fechaObjetivo);
             const modal = document.getElementById('modal-galpon');
             modal.classList.remove('hidden');
@@ -14,6 +19,8 @@
             modal.classList.remove('flex');
             document.body.style.overflow = '';
             galponModalActual = null;
+            horaModalActual = null;
+            fechaModalActual = null;
         }
 
         function cerrarModalSiFondo(e) {
@@ -21,11 +28,16 @@
         }
 
         function navegarModal(delta) {
-            const activosList = CATALOGO_GALPONES.filter(g => galponesEnLinea.has(g));
-            if (!galponModalActual || !activosList.length) return;
-            const idx = activosList.indexOf(galponModalActual);
-            const nuevoIdx = (idx + delta + activosList.length) % activosList.length;
-            abrirModalGalpon(activosList[nuevoIdx]);
+            const disponibles = CATALOGO_GALPONES.filter(g => galponesEnLinea.has(g) || galponesConDatos.has(g));
+            const filtrados = galponesActivos && galponesActivos.size
+                ? disponibles.filter(g => galponesActivos.has(g))
+                : disponibles;
+            const lista = filtrados.length ? filtrados : disponibles;
+            if (!galponModalActual || !lista.length) return;
+            const idx = lista.indexOf(galponModalActual);
+            const baseIdx = idx === -1 ? 0 : idx;
+            const nuevoIdx = (baseIdx + delta + lista.length) % lista.length;
+            abrirModalGalpon(lista[nuevoIdx], horaModalActual, fechaModalActual);
         }
 
         function renderizarContenidoModal(galpon, horaObjetivo = null, fechaObjetivo = null) {
@@ -90,6 +102,10 @@
             tbody.innerHTML = '';
             regs.slice(-10).reverse().forEach(r => {
                 const tr = document.createElement('tr');
+                const esFilaSeleccionada = ultimo && r.fecha === ultimo.fecha && r.hora === ultimo.hora;
+                if (esFilaSeleccionada) {
+                    tr.className = 'bg-apple-orange/10';
+                }
                 const claseT = sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_CRIT
                     ? 'text-apple-red font-bold'
                     : (sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_PREV ? 'text-apple-orange font-semibold' : '');
