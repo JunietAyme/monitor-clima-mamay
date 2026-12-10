@@ -43,11 +43,42 @@ jobs:
           MAMAY_TG_CHAT_ID: ${{ secrets.MAMAY_TG_CHAT_ID }}
         run: python monitor_mamay.py --una-vez
 
-      - name: Validar integridad e historial de datos_clima.js
+      - name: Validar integridad e historial particionado
         run: |
-          test -s datos_clima.js
-          node --check datos_clima.js
-          python -c "import json, subprocess; contar=lambda r: len(json.JSONDecoder().raw_decode(r.split('=',1)[1].lstrip())[0].get('registros',[])); a=contar(open('datos_clima.js',encoding='utf-8').read()); p=contar(subprocess.check_output(['git','show','HEAD:datos_clima.js'],text=True)); print(f'Previos: {p} | Actuales: {a}'); assert a>=int(p*0.85), f'Perdida critica de historial ({a}<{p})'"
+          test -s data/manifest.js
+          test -s data/reciente.js
+          node --check data/manifest.js
+          node --check data/reciente.js
+          for f in data/historico/*.js; do node --check "$f"; done
+          python - << 'EOF'
+          import glob, json, subprocess
+
+          def contar_actual():
+              dec = json.JSONDecoder()
+              tot = 0
+              for p in glob.glob("data/historico/*.js"):
+                  raw = open(p, encoding="utf-8").read()
+                  arr, _ = dec.raw_decode(raw[raw.rfind("=")+1:].lstrip())
+                  tot += len(arr)
+              return tot
+
+          def contar_head():
+              dec = json.JSONDecoder()
+              archivos = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", "HEAD", "data/historico"], text=True).splitlines()
+              if archivos:
+                  tot = 0
+                  for p in archivos:
+                      raw = subprocess.check_output(["git", "show", f"HEAD:{p}"], text=True)
+                      arr, _ = dec.raw_decode(raw[raw.rfind("=")+1:].lstrip())
+                      tot += len(arr)
+                  return tot
+              raw_leg = subprocess.check_output(["git", "show", "HEAD:datos_clima.js"], text=True)
+              return len(dec.raw_decode(raw_leg.split("=", 1)[1].lstrip())[0].get("registros", []))
+
+          a, p = contar_actual(), contar_head()
+          print(f"Previos: {p} | Actuales: {a}")
+          assert a >= int(p * 0.85), f"Perdida critica de historial ({a} < {p})"
+          EOF
 
       - name: Guardar cambios en GitHub Pages (con reintento ante conflictos)
         env:
@@ -55,7 +86,7 @@ jobs:
         run: |
           git config user.name "Monitor Mamay Bot"
           git config user.email "bot@inversionesmamay.local"
-          git add datos_clima.js estado_alerta.json ultima_lectura.json 2>/dev/null || true
+          git add data/ estado_alerta.json ultima_lectura.json 2>/dev/null || true
           if ! git diff --staged --quiet; then
             git commit -m "Actualizacion horaria 24/7 $(date '+%Y-%m-%d %H:%M')"
             for i in 1 2 3; do

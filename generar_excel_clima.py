@@ -7,22 +7,31 @@ import shutil
 import subprocess
 from collections import defaultdict
 from datetime import datetime, date, timedelta, timezone
+
 TZ_LIMA = timezone(timedelta(hours=-5))
+
+
 def ahora_lima():
     return datetime.now(TZ_LIMA).replace(tzinfo=None)
+
+
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.chart import BarChart, LineChart, Reference
-from openpyxl.chart import BarChart, Reference
 
 CARPETA_BASE = os.path.dirname(os.path.abspath(__file__))
 ARCHIVO_XLSX = os.path.join(CARPETA_BASE, "Reporte_Clima_Mamay.xlsx")
-ARCHIVO_JS_AUTO = os.path.join(CARPETA_BASE, "datos_clima.js")
+ARCHIVO_JS_LEGACY = os.path.join(CARPETA_BASE, "datos_clima.js")
+CARPETA_DATA = os.path.join(CARPETA_BASE, "data")
+CARPETA_HISTORICO = os.path.join(CARPETA_DATA, "historico")
+ARCHIVO_MANIFEST = os.path.join(CARPETA_DATA, "manifest.js")
+ARCHIVO_RECIENTE = os.path.join(CARPETA_DATA, "reciente.js")
 
 GALPONES_ARIAS = range(1, 10)      # G01 - G09
 GALPONES_CASTILLO = range(10, 18)  # G10 - G17
 DIAS_DETALLE_FINO = 7              # Últimos 7 días a 5 min; anteriores a 30 min
+DIAS_VENTANA_RECIENTE = 14         # Días incluidos en data/reciente.js para carga inicial
 
 MESES_ES = {
     1: "Enero", 2: "Febrero", 3: "Marzo", 4: "Abril",
@@ -48,14 +57,14 @@ def _git_exe():
 
 
 def sincronizar_github_pages():
-    if not os.path.isdir(os.path.join(CARPETA_BASE, ".git")) or not os.path.isfile(ARCHIVO_JS_AUTO):
+    if not os.path.isdir(os.path.join(CARPETA_BASE, ".git")) or not os.path.isfile(ARCHIVO_MANIFEST):
         return
     git_cmd = _git_exe()
     if not git_cmd:
         return
     try:
         subprocess.run(
-            [git_cmd, "add", ".gitignore", "index.html", "datos_clima.js"],
+            [git_cmd, "add", ".gitignore", "index.html", "data"],
             cwd=CARPETA_BASE, check=True, capture_output=True, timeout=15
         )
         res = subprocess.run([git_cmd, "diff", "--cached", "--quiet"], cwd=CARPETA_BASE, timeout=10)
@@ -72,8 +81,9 @@ def parse_float(val):
     if val is None:
         return None
     limpio = str(val).replace(",", ".").strip()
-    if not limpio or limpio in ("None", "N/D", "nan", "—"):
-        return None
+    if limpio or limpio in ("None", "N/D", "nan", "—"):
+        if not limpio or limpio in ("None", "N/D", "nan", "—"):
+            return None
     try:
         return float(limpio)
     except ValueError:
@@ -229,29 +239,126 @@ def _compactar_serie_web(serie_dashboard):
     return resultado
 
 
+def _escribir_atomico(ruta_destino, contenido):
+    os.makedirs(os.path.dirname(ruta_destino), exist_ok=True)
+    tmp = ruta_destino + ".tmp"
+    with open(tmp, mode="w", encoding="utf-8") as f:
+        f.write(contenido)
+    os.replace(tmp, ruta_destino)
+
+
+def _cargar_registros_previos(serie_dashboard):
+    """Precarga registros desde data/historico/*.js y, si existe, desde el antiguo datos_clima.js."""
+    decoder = json.JSONDecoder()
+    rutas_chunks = sorted(glob.glob(os.path.join(CARPETA_HISTORICO, "*.js")))
+
+    for ruta in rutas_chunks:
+        try:
+            with open(ruta, "r", encoding="utf-8") as f:
+                raw = f.read()
+            idx_eq = raw.rfind("=")
+            if idx_eq != -1:
+                arr, _ = decoder.raw_decode(raw[idx_eq + 1:].lstrip())
+                if isinstance(arr, list):
+                    for reg in arr:
+                        clave = (reg.get("fecha"), reg.get("hora"), reg.get("num"))
+                        if all(clave):
+                            serie_dashboard[clave] = reg
+        except Exception as e:
+            print(f"Aviso precargando chunk {os.path.basename(ruta)}: {e}")
+
+    if os.path.isfile(ARCHIVO_JS_LEGACY):
+        try:
+            with open(ARCHIVO_JS_LEGACY, "r", encoding="utf-8") as f:
+                raw_leg = f.read().strip()
+            if "=" in raw_leg:
+                prev_data, _ = decoder.raw_decode(raw_leg.split("=", 1)[1].lstrip())
+                for reg_prev in prev_data.get("registros", []):
+                    clave_p = (reg_prev.get("fecha"), reg_prev.get("hora"), reg_prev.get("num"))
+                    if all(clave_p) and clave_p not in serie_dashboard:
+                        serie_dashboard[clave_p] = reg_prev
+        except Exception as e:
+            print(f"Aviso precargando datos_clima.js legacy: {e}")
+
+
 def exportar_datos_web_auto(serie_dashboard):
     lista_ordenada = _compactar_serie_web(serie_dashboard)
-    if os.path.exists(ARCHIVO_JS_AUTO):
+    if not lista_ordenada:
+        return
+
+    total_previo = 0
+    if os.path.isdir(CARPETA_HISTORICO):
+        decoder = json.JSONDecoder()
+        for ruta in glob.glob(os.path.join(CARPETA_HISTORICO, "*.js")):
+            try:
+                with open(ruta, "r", encoding="utf-8") as f:
+                    raw = f.read()
+                idx_eq = raw.rfind("=")
+                if idx_eq != -1:
+                    arr, _ = decoder.raw_decode(raw[idx_eq + 1:].lstrip())
+                    if isinstance(arr, list):
+                        total_previo += len(arr)
+            except Exception:
+                pass
+    elif os.path.isfile(ARCHIVO_JS_LEGACY):
         try:
-            raw_ant = open(ARCHIVO_JS_AUTO, 'r', encoding='utf-8').read().strip()
-            if '=' in raw_ant:
-                prev_total = len(json.JSONDecoder().raw_decode(raw_ant.split('=', 1)[1].lstrip())[0].get('registros', []))
-                if prev_total > 0 and len(lista_ordenada) < int(prev_total * 0.85):
-                    raise RuntimeError(f'Bloqueo de seguridad: los registros bajarian de {prev_total} a {len(lista_ordenada)}. Abortando escritura.')
-        except RuntimeError:
-            raise
+            with open(ARCHIVO_JS_LEGACY, "r", encoding="utf-8") as f:
+                raw_ant = f.read().strip()
+            if "=" in raw_ant:
+                total_previo = len(json.JSONDecoder().raw_decode(raw_ant.split("=", 1)[1].lstrip())[0].get("registros", []))
         except Exception:
             pass
-    payload = {
-        "actualizado": ahora_lima().strftime("%d/%m/%Y %H:%M:%S"),
-        "total": len(lista_ordenada),
-        "registros": lista_ordenada,
+
+    if total_previo > 0 and len(lista_ordenada) < int(total_previo * 0.85):
+        raise RuntimeError(
+            f"Bloqueo de seguridad: los registros bajarian de {total_previo} a {len(lista_ordenada)}. Abortando escritura."
+        )
+
+    ahora_str = ahora_lima().strftime("%d/%m/%Y %H:%M:%S")
+    limite_reciente = (ahora_lima() - timedelta(days=DIAS_VENTANA_RECIENTE)).strftime("%Y-%m-%d")
+
+    por_mes = defaultdict(list)
+    recientes = []
+    for reg in lista_ordenada:
+        ym = reg["fecha"][:7]
+        por_mes[ym].append(reg)
+        if reg["fecha"] >= limite_reciente:
+            recientes.append(reg)
+
+    meses_ordenados = sorted(por_mes.keys(), reverse=True)
+
+    # 1. Escribir chunks mensuales (solo sobreescribe si cambió el contenido para no ensuciar Git)
+    os.makedirs(CARPETA_HISTORICO, exist_ok=True)
+    for ym, regs_mes in por_mes.items():
+        ruta_mes = os.path.join(CARPETA_HISTORICO, f"{ym}.js")
+        json_mes = json.dumps(regs_mes, ensure_ascii=False, separators=(",", ":"))
+        contenido_mes = f'window.MAMAY_CHUNKS=window.MAMAY_CHUNKS||{{}};window.MAMAY_CHUNKS["{ym}"]={json_mes};\n'
+        if os.path.isfile(ruta_mes):
+            try:
+                with open(ruta_mes, "r", encoding="utf-8") as f:
+                    if f.read() == contenido_mes:
+                        continue
+            except Exception:
+                pass
+        _escribir_atomico(ruta_mes, contenido_mes)
+
+    # 2. Escribir data/reciente.js (carga inicial ultrarrápida)
+    payload_reciente = {
+        "actualizado": ahora_str,
+        "total": len(recientes),
+        "registros": recientes,
     }
-    contenido_js = "window.DATOS_MAMAY_AUTO = " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n"
-    tmp_js = ARCHIVO_JS_AUTO + ".tmp"
-    with open(tmp_js, mode="w", encoding="utf-8") as f:
-        f.write(contenido_js)
-    os.replace(tmp_js, ARCHIVO_JS_AUTO)
+    contenido_reciente = "window.DATOS_MAMAY_RECIENTE=" + json.dumps(payload_reciente, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    _escribir_atomico(ARCHIVO_RECIENTE, contenido_reciente)
+
+    # 3. Escribir data/manifest.js
+    payload_manifest = {
+        "actualizado": ahora_str,
+        "total_historico": len(lista_ordenada),
+        "meses": meses_ordenados,
+    }
+    contenido_manifest = "window.MAMAY_MANIFEST=" + json.dumps(payload_manifest, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    _escribir_atomico(ARCHIVO_MANIFEST, contenido_manifest)
 
 
 def actualizar_excel_mensual(ruta_xlsx=ARCHIVO_XLSX):
@@ -262,18 +369,7 @@ def actualizar_excel_mensual(ruta_xlsx=ARCHIVO_XLSX):
         "hums": []
     })
     serie_dashboard = {}
-    if os.path.exists(ARCHIVO_JS_AUTO):
-        try:
-            raw_js = open(ARCHIVO_JS_AUTO, "r", encoding="utf-8").read().strip()
-            if "=" in raw_js:
-                json_str = raw_js.split("=", 1)[1].rstrip(";").strip()
-                prev_data = json.loads(json_str)
-                for reg_prev in prev_data.get("registros", []):
-                    clave_p = (reg_prev.get("fecha"), reg_prev.get("hora"), reg_prev.get("num"))
-                    if all(clave_p):
-                        serie_dashboard[clave_p] = reg_prev
-        except Exception as e:
-            print(f"Aviso precargando datos_clima.js previo: {e}")
+    _cargar_registros_previos(serie_dashboard)
 
     archivos_csv = [
         p for p in glob.glob(os.path.join(CARPETA_BASE, "*.csv"))
@@ -283,12 +379,16 @@ def actualizar_excel_mensual(ruta_xlsx=ARCHIVO_XLSX):
     for ruta_csv in sorted(archivos_csv):
         procesar_archivo_csv(ruta_csv, acumulado_diario, serie_dashboard)
 
-    if not acumulado_diario:
-        print("No se encontraron registros válidos en los CSV.")
+    if not acumulado_diario and not serie_dashboard:
+        print("No se encontraron registros válidos en los CSV ni en el histórico previo.")
         return False
 
     exportar_datos_web_auto(serie_dashboard)
     sincronizar_github_pages()
+
+    if not acumulado_diario:
+        print(f"[{ahora_lima().strftime('%H:%M:%S')}] Chunks web migrados correctamente ({len(serie_dashboard)} lecturas totales).")
+        return True
 
     por_mes = defaultdict(list)
     for (ym, fecha, num), reg in sorted(acumulado_diario.items(), key=lambda x: (x[0][0], x[0][1], x[0][2])):
@@ -506,98 +606,6 @@ def actualizar_excel_mensual(ruta_xlsx=ARCHIVO_XLSX):
         anchos = [14, 14, 14, 24, 24, 20, 20, 17, 3, 12, 18, 18, 16]
         for i, ancho in enumerate(anchos, start=1):
             ws.column_dimensions[get_column_letter(i)].width = ancho
-
-        # --- Resumen por Galpón (Cols J:M) + Gráficos de Barras Nativos ---
-        resumen_galp = {}
-        for fila in por_mes[ym]:
-            _, enc_f, galp_f, _, tmax_f, _, hmax_f, _ = fila
-            num_g = extraer_num_galpon(galp_f)
-            item_g = resumen_galp.setdefault(num_g, {
-                "tag": f"G{num_g:02d}",
-                "zona": enc_f,
-                "tmax": None,
-                "hmax": None,
-            })
-            if tmax_f is not None and (item_g["tmax"] is None or tmax_f > item_g["tmax"]):
-                item_g["tmax"] = tmax_f
-            if hmax_f is not None and (item_g["hmax"] is None or hmax_f > item_g["hmax"]):
-                item_g["hmax"] = hmax_f
-
-        if resumen_galp:
-            headers_res = ["Galpón", "Zona", "Temp. Máx. (°C)", "Hum. Máx. (%)"]
-            for offset, h_txt in enumerate(headers_res):
-                c_hdr = ws.cell(row=4, column=10 + offset, value=h_txt)
-                c_hdr.font = font_header
-                c_hdr.fill = fill_titulo
-                c_hdr.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-                c_hdr.border = borde_fino
-
-            galps_ord = [resumen_galp[k] for k in sorted(resumen_galp.keys())]
-            for idx_g, info_g in enumerate(galps_ord, start=5):
-                vals_g = [info_g["tag"], info_g["zona"], info_g["tmax"], info_g["hmax"]]
-                for offset, val_g in enumerate(vals_g):
-                    cel = ws.cell(row=idx_g, column=10 + offset, value=val_g)
-                    cel.font = font_data
-                    cel.border = borde_fino
-                    if idx_g % 2 == 0:
-                        cel.fill = fill_zebra
-                    if offset in (0, 1):
-                        cel.alignment = Alignment(horizontal="center", vertical="center")
-                    elif offset == 2:
-                        cel.number_format = "0.0"
-                        cel.alignment = Alignment(horizontal="right", vertical="center")
-                        if val_g is not None and val_g >= 26.0:
-                            cel.fill = fill_alerta
-                            cel.font = font_alerta
-                    elif offset == 3:
-                        cel.number_format = "0"
-                        cel.alignment = Alignment(horizontal="right", vertical="center")
-                        if val_g is not None and val_g > 80.0:
-                            cel.fill = fill_alerta
-                            cel.font = font_alerta
-
-            anchos_res = [11, 13, 18, 16]
-            for offset, w_res in enumerate(anchos_res):
-                ws.column_dimensions[get_column_letter(10 + offset)].width = w_res
-
-            fila_fin_res = 4 + len(galps_ord)
-            cats_ref = Reference(ws, min_col=10, min_row=5, max_row=fila_fin_res)
-
-            # Gráfico 1: Temperatura Máxima por Galpón (°C)
-            chart_t = BarChart()
-            chart_t.type = "col"
-            chart_t.style = 10
-            chart_t.title = f"Temperatura Máxima por Galpón — {titulo_hoja}"
-            chart_t.y_axis.title = "°C"
-            chart_t.x_axis.title = "Galpón"
-            chart_t.y_axis.scaling.min = 18
-            chart_t.legend = None
-            chart_t.width = 16
-            chart_t.height = 8.5
-            data_t = Reference(ws, min_col=12, min_row=4, max_row=fila_fin_res)
-            chart_t.add_data(data_t, titles_from_data=True)
-            chart_t.set_categories(cats_ref)
-            if chart_t.series:
-                chart_t.series[0].graphicalProperties.solidFill = "EA580C"
-            ws.add_chart(chart_t, f"J{fila_fin_res + 2}")
-
-            # Gráfico 2: Humedad Máxima por Galpón (%)
-            chart_h = BarChart()
-            chart_h.type = "col"
-            chart_h.style = 10
-            chart_h.title = f"Humedad Máxima por Galpón — {titulo_hoja}"
-            chart_h.y_axis.title = "% HR"
-            chart_h.x_axis.title = "Galpón"
-            chart_h.y_axis.scaling.min = 50
-            chart_h.legend = None
-            chart_h.width = 16
-            chart_h.height = 8.5
-            data_h = Reference(ws, min_col=13, min_row=4, max_row=fila_fin_res)
-            chart_h.add_data(data_h, titles_from_data=True)
-            chart_h.set_categories(cats_ref)
-            if chart_h.series:
-                chart_h.series[0].graphicalProperties.solidFill = "0A84FF"
-            ws.add_chart(chart_h, f"J{fila_fin_res + 19}")
 
     try:
         wb.save(ruta_xlsx)
