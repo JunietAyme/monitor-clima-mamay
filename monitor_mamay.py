@@ -622,6 +622,10 @@ def ampliar_vista_todos_galpones(page, galpones):
             pass
 
 
+class SesionCaducadaError(RuntimeError):
+    pass
+
+
 def leer_tabla_survey():
     global alerta_sesion_enviada
     galpones = {}
@@ -659,8 +663,14 @@ def leer_tabla_survey():
                 page = context.pages[0] if context.pages else context.new_page()
                 page.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined});")
                 page.goto(URL_SURVEY, wait_until="domcontentloaded", timeout=60000)
-                if os.getenv("MAMAY_BFN_SESSION") and "login.my.bigdutchman.com" in page.url:
-                    raise RuntimeError("SESION_CADUCADA: MAMAY_BFN_SESSION expiro. Ejecuta .\\renovar_sesion.ps1 en tu PC y actualiza el Secret en GitHub.")
+                if os.getenv("MAMAY_BFN_SESSION") and any(k in page.url for k in ("login.my.bigdutchman.com", "login.bfn-fusion", "openid-connect/auth")):
+                    msg_cad = (
+                        "🔑 <b>SESIÓN BFN CADUCADA EN GITHUB ACTIONS</b>\n"
+                        "El secreto <code>MAMAY_BFN_SESSION</code> expiró y se detuvo la extracción horaria.\n"
+                        "Ejecuta <code>.\\renovar_sesion.ps1</code> en tu PC para restaurar el acceso."
+                    )
+                    enviar_telegram(msg_cad)
+                    raise SesionCaducadaError("SESION_CADUCADA: MAMAY_BFN_SESSION expiro. Ejecuta .\\renovar_sesion.ps1 en tu PC.")
 
                 for _ in range(30):
                     page.wait_for_timeout(1000)
@@ -744,6 +754,8 @@ def leer_tabla_survey():
             pass
         logging.warning(f"Timeout BFN ({te}). URL={url_act} | Titulo={titulo_act} | Texto={muestra_txt}")
         return {}
+    except SesionCaducadaError:
+        raise
     except Exception as e:
         logging.error(f"Error de conexión o lectura en Survey: {e}")
         return {}
@@ -1159,6 +1171,9 @@ if __name__ == "__main__":
                 procesar_ciclo()
                 logging.info("Ciclo horario en nube finalizado correctamente.")
                 sys.exit(0)
+            except SesionCaducadaError as e:
+                logging.critical(f"Abortado inmediatamente por sesión caducada: {e}")
+                sys.exit(1)
             except Exception as e:
                 ultimo_error = e
                 logging.error(f"Fallo en intento {intento}/3: {e}")

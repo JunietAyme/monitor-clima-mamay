@@ -95,6 +95,25 @@ class TestMonitorClima(unittest.TestCase):
             self.assertTrue(ok)
             self.assertEqual(mock_post.call_count, 2)
 
+    def test_sesion_caducada_notifica_y_no_se_silencia(self):
+        fake_page = MagicMock()
+        fake_page.url = "https://login.my.bigdutchman.com/auth/realms/bfn"
+        fake_context = MagicMock()
+        fake_context.pages = [fake_page]
+        fake_browser = MagicMock()
+        fake_browser.new_context.return_value = fake_context
+        fake_pw = MagicMock()
+        fake_pw.chromium.launch.return_value = fake_browser
+        fake_cm = MagicMock()
+        fake_cm.__enter__.return_value = fake_pw
+
+        with patch.dict("os.environ", {"MAMAY_BFN_SESSION": '{"cookies": []}'}), \
+             patch.object(mm, "sync_playwright", return_value=fake_cm), \
+             patch.object(mm, "enviar_telegram", return_value=True) as mock_tg:
+            with self.assertRaises(mm.SesionCaducadaError):
+                mm.leer_tabla_survey()
+            self.assertEqual(mock_tg.call_count, 1)
+
     def test_guardar_historial_csv_deduplica_por_minuto_y_galpon(self):
         galpones = {
             1: {"temp": 22.5, "ext": 20.0, "hum": 65.0, "exp": 22.5},
