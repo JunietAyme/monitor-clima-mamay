@@ -35,7 +35,7 @@ def _total_galpones() -> int:
 
 
 def num_val(v):
-    if v is None or v == "" or v == "?":
+    if v is None or v == "" or v == "—":
         return None
     try:
         f = float(v)
@@ -61,7 +61,7 @@ def obtener_rango_semana_operativa(num_sem: int, anio: int) -> dict:
     sab1 = primer_sabado_anio(anio)
     inicio = sab1 + timedelta(days=(num_sem - 1) * 7)
     fin = inicio + timedelta(days=6)
-    texto_rango = f"{inicio.day:02d} {MESES_ES[inicio.month - 1]} ? {fin.day:02d} {MESES_ES[fin.month - 1]}"
+    texto_rango = f"{inicio.day:02d} {MESES_ES[inicio.month - 1]} – {fin.day:02d} {MESES_ES[fin.month - 1]}"
     return {
         "numSem": num_sem,
         "etiqueta": f"SEM {num_sem:02d}",
@@ -144,7 +144,7 @@ def procesar_excel_produccion(ruta_xlsx: Path, fecha_ref_iso: str | None = None)
                 if not num_galpon or num_galpon > total_galpones:
                     continue
 
-                galpon_nombre = f"Galp?n {num_galpon:02d}"
+                galpon_nombre = f"Galpón {num_galpon:02d}"
                 zona = "Arias" if num_galpon <= 9 else "Castillo"
                 linea = str(cell(3) or "").strip()
                 aves_actual = num_val(cell(5)) or 0
@@ -208,7 +208,7 @@ def procesar_excel_produccion(ruta_xlsx: Path, fecha_ref_iso: str | None = None)
         wb.close()
 
     if not semanas_map or not detalle_lotes:
-        raise ValueError("No se encontraron pesta?as semanales validas (ej. SEM 48, SEM 49) en el Excel.")
+        raise ValueError("No se encontraron pestañas semanales validas (ej. SEM 48, SEM 49) en el Excel.")
 
     semanas_ordenadas = [semanas_map[k] for k in sorted(semanas_map.keys())]
     return {
@@ -256,8 +256,7 @@ def main():
 
     payload = procesar_excel_produccion(Path(args.excel).expanduser().resolve())
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    PROD_JSON_PATH.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "
-", encoding="utf-8")
+    PROD_JSON_PATH.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     sems = payload["semanas"]
     print(f"OK: data/produccion.json actualizado ({len(sems)} semanas: {sems[0]['etiqueta']}..{sems[-1]['etiqueta']}, {len(payload['detalleLotes'])} lotes)")
 
