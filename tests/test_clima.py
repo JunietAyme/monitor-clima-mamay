@@ -196,5 +196,33 @@ class TestMonitorClima(unittest.TestCase):
         self.assertEqual(be["hum_crit"], 80.0)
 
 
+    def test_actualizar_produccion_procesa_excel_semanal(self):
+        import tempfile
+        import openpyxl
+        import actualizar_produccion as ap
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            xlsx_path = Path(tmpdir) / "postura_sem50.xlsx"
+            wb = openpyxl.Workbook()
+            ws = wb.active
+            ws.title = "SEM 50"
+            ws.append(["REPORTE SEMANAL 2026"])
+            for _ in range(7):
+                ws.append([])
+            ws.append(["", "FASE", "LINEA", "GLP", "AVES", "EDAD", "P_STD", "P_SEM", "DIF", "VENTA", "MUERTOS"])
+            ws.append(["", "POSTURA", "Hy-Line Brown", "GLP 01", 18000, 35, 92.0, 93.5, 1.5, "", 12])
+            ws.append(["", "TOTAL", "", "", 18000])
+            wb.save(xlsx_path)
+
+            res = ap.procesar_excel_produccion(xlsx_path, fecha_ref_iso="2026-12-11")
+            self.assertEqual(len(res["semanas"]), 1)
+            self.assertEqual(res["semanas"][0]["etiqueta"], "SEM 50")
+            self.assertEqual(len(res["detalleLotes"]), 1)
+            lote = res["detalleLotes"][0]
+            self.assertEqual(lote["numGalpon"], 1)
+            self.assertEqual(lote["zona"], "Arias")
+            self.assertAlmostEqual(lote["javasDiarias"], (18000 * 0.935) / 360.0, places=4)
+
+
 if __name__ == "__main__":
     unittest.main()
