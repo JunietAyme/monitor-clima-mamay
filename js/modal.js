@@ -1,4 +1,4 @@
-﻿let horaModalActual = null;
+let horaModalActual = null;
         let fechaModalActual = null;
 
         async function abrirModalGalpon(galpon, horaObjetivo = null, fechaObjetivo = null) {
@@ -81,14 +81,16 @@
                 const semFiltro = document.getElementById('filtro-semana').value;
                 const semObj = semFiltro === 'todas'
                     ? PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1]
-                    : PRODUCCION_DATA.semanas.find(s => String(s.numSem) === semFiltro);
-                const prodG = semObj
-                    ? PRODUCCION_DATA.consolidado.find(p => p.numSem === semObj.numSem && p.numGalpon === num)
+                    : PRODUCCION_DATA.semanas.find(s => s.claveSem === semFiltro);
+                const claveObjetivo = obtenerClaveSem(semObj);
+                const prodG = claveObjetivo
+                    ? PRODUCCION_DATA.consolidado.find(p => obtenerClaveSem(p) === claveObjetivo && p.numGalpon === num)
                     : null;
 
                 if (prodG) {
+                    const etqModal = formatearEtiquetaSemana(semObj);
                     bloqueProd.classList.remove('hidden');
-                    document.getElementById('modal-prod-titulo').textContent = `${prodG.etiquetaSem} (${prodG.textoRango}) · ${prodG.etiquetaEstado}`;
+                    document.getElementById('modal-prod-titulo').textContent = `${etqModal} (${prodG.textoRango}) · ${prodG.etiquetaEstado}`;
                     document.getElementById('modal-prod-linea').textContent = `${prodG.linea} · ${prodG.fase}`;
                     document.getElementById('modal-prod-aves').textContent = prodG.avesActual > 0 ? prodG.avesActual.toLocaleString('es-PE') : '0';
                     document.getElementById('modal-prod-post').textContent = prodG.postSem !== null ? `${prodG.postSem.toFixed(1)}%` : '—';

@@ -324,7 +324,7 @@ function recargarDatosEnVivo() {
             const seleccionadosConectados = CATALOGO_GALPONES.filter(g => galponesActivos.has(g) && galponesConDatos.has(g));
 
             const objSem = semFiltro !== 'todas'
-                ? PRODUCCION_DATA.semanas.find(s => String(s.numSem) === semFiltro)
+                ? PRODUCCION_DATA.semanas.find(s => s.claveSem === semFiltro)
                 : null;
 
             return registros.filter(r => {
@@ -358,12 +358,12 @@ function recargarDatosEnVivo() {
             const filtrados = obtenerRegistrosClimaFiltrados(false);
 
             const objSem = semFiltro !== 'todas'
-                ? PRODUCCION_DATA.semanas.find(s => String(s.numSem) === semFiltro)
+                ? PRODUCCION_DATA.semanas.find(s => s.claveSem === semFiltro)
                 : null;
 
             const etiquetaPeriodo = diaFiltro !== 'todos'
                 ? `Jornada ${formatearFechaCorta(diaFiltro)}`
-                : (objSem ? `${objSem.etiqueta} (${objSem.textoRango})` : (mesFiltro !== 'todos' ? `Mes ${mesFiltro}` : 'Todo el historial'));
+                : (objSem ? `${formatearEtiquetaSemana(objSem)} (${objSem.textoRango})` : (mesFiltro !== 'todos' ? `Mes ${mesFiltro}` : 'Todo el historial'));
 
             document.getElementById('subtitulo-grid-galpones').textContent =
                 `${etiquetaPeriodo} · Toca un galpón activo para ver su perfil completo`;

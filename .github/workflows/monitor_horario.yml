@@ -91,34 +91,77 @@ jobs:
           git add data/ estado_alerta.json ultima_lectura.json 2>/dev/null || true
           if ! git diff --staged --quiet; then
             git commit -m "Actualizacion horaria 24/7 $(date '+%Y-%m-%d %H:%M')"
+            push_ok=false
             for i in 1 2 3; do
-              git pull --rebase origin main && git push origin main && break
-              echo "Reintentando push ($i/3)..."
+              if git pull --rebase origin main && git push origin main; then
+                push_ok=true
+                break
+              fi
+              echo "::warning::Reintentando push a main ($i/3)..."
               sleep 5
             done
+            if [ "$push_ok" != "true" ]; then
+              echo "::error::No se pudo publicar en main tras 3 intentos."
+              exit 1
+            fi
           fi
+
+          set -euo pipefail
+          cleanup_worktree() {
+            git worktree remove --force .tmp_gh_pages >/dev/null 2>&1 || true
+          }
+          trap cleanup_worktree EXIT
 
           # Sincronizar frontend y telemetria hacia gh-pages
           if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
-            git fetch origin gh-pages
-            git worktree add .tmp_gh_pages origin/gh-pages
-            cp index.html .tmp_gh_pages/
-            rm -rf .tmp_gh_pages/css .tmp_gh_pages/js .tmp_gh_pages/data
-            cp -r css js data .tmp_gh_pages/
-            cp estado_alerta.json ultima_lectura.json .tmp_gh_pages/ 2>/dev/null || true
-            (
-              cd .tmp_gh_pages
-              git config user.name "Monitor Mamay Bot"
-              git config user.email "bot@inversionesmamay.local"
-              git add -A
-              if ! git diff --staged --quiet; then
-                git commit -m "Deploy GitHub Pages $(date '+%Y-%m-%d %H:%M')"
-                git push origin HEAD:gh-pages
-              fi
-            )
-            git worktree remove --force .tmp_gh_pages
-          fi
+            gh_ok=false
+            for i in 1 2 3; do
+              cleanup_worktree
+              if (
+                set -euo pipefail
+                git fetch origin gh-pages || exit 1
+                git worktree add .tmp_gh_pages origin/gh-pages || exit 1
+                cp index.html .tmp_gh_pages/ || exit 1
+                rm -rf .tmp_gh_pages/css .tmp_gh_pages/js .tmp_gh_pages/data || exit 1
+                cp -r css js data .tmp_gh_pages/ || exit 1
+                if [ -f estado_alerta.json ]; then cp estado_alerta.json .tmp_gh_pages/ || exit 1; fi
+                if [ -f ultima_lectura.json ]; then cp ultima_lectura.json .tmp_gh_pages/ || exit 1; fi
 
+                test -f .tmp_gh_pages/index.html || exit 1
+                test -f .tmp_gh_pages/js/app.js || exit 1
+                test -f .tmp_gh_pages/js/produccion.js || exit 1
+                test -f .tmp_gh_pages/data/config_granja.json || exit 1
+
+                cd .tmp_gh_pages || exit 1
+                git config user.name "Monitor Mamay Bot" || exit 1
+                git config user.email "bot@inversionesmamay.local" || exit 1
+                git add -A || exit 1
+
+                if git diff --cached --quiet; then
+                  echo "gh-pages ya está actualizado; no hay cambios para publicar."
+                  exit 0
+                else
+                  diff_status=$?
+                  if [ "$diff_status" -ne 1 ]; then exit "$diff_status"; fi
+                fi
+
+                git commit -m "Deploy GitHub Pages $(date '+%Y-%m-%d %H:%M')" || exit 1
+                git push origin HEAD:gh-pages || exit 1
+              ); then
+                gh_ok=true
+                break
+              fi
+
+              echo "::warning::Falló el intento $i/3 de publicación en gh-pages; se reconstruirá desde la referencia remota actual."
+              sleep 5
+            done
+
+            if [ "$gh_ok" != "true" ]; then
+              echo "::error::No se pudo publicar en gh-pages tras 3 intentos."
+              exit 1
+            fi
+            cleanup_worktree
+          fi
       - name: Notificar fallo critico a Telegram
         if: failure()
         env:

@@ -1,15 +1,62 @@
 function numVal(v) {
-            if (v === null || v === undefined || v === '' || v === '—') return null;
+            if (v === null || v === undefined || v === '' || v === '\u2014' || v === '?') return null;
             if (typeof v === 'object' && v.result !== undefined) v = v.result;
             const n = Number(v);
             return Number.isFinite(n) ? n : null;
+        }
+
+        function _extraerPistasFechaCabeceraExcel(ws, headerRowIdx) {
+            const fechas = [];
+            const anios = [];
+            for (let r = 1; r <= headerRowIdx; r++) {
+                ws.getRow(r).eachCell(cell => {
+                    const v = cell.value;
+                    if (v instanceof Date && !Number.isNaN(v.getTime())) {
+                        fechas.push(v.toISOString().slice(0, 10));
+                    } else if (typeof v === 'string') {
+                        for (const mIso of v.matchAll(/\b(20\d{2})-(\d{2})-(\d{2})\b/g)) {
+                            fechas.push(`${mIso[1]}-${mIso[2]}-${mIso[3]}`);
+                        }
+                        for (const mDmy of v.matchAll(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/g)) {
+                            const dd = String(mDmy[1]).padStart(2, '0');
+                            const mm = String(mDmy[2]).padStart(2, '0');
+                            fechas.push(`${mDmy[3]}-${mm}-${dd}`);
+                        }
+                        for (const mAnio of v.matchAll(/\b(20(?:2[0-9]|3[0-9]))\b/g)) {
+                            anios.push(parseInt(mAnio[1], 10));
+                        }
+                    }
+                });
+            }
+            return { fechas, anios };
+        }
+
+        function _resolverAnioHojaExcel(numSem, anioNombre, fechas) {
+            const aniosFecha = new Set();
+            for (const fecha of fechas || []) {
+                const anio = resolverAnioDesdeFechaOperativa(numSem, fecha);
+                if (anio !== null) aniosFecha.add(anio);
+            }
+
+            if (aniosFecha.size > 1) {
+                throw new Error("Las fechas del encabezado corresponden a a\u00f1os operativos distintos.");
+            }
+            if ((fechas || []).length && aniosFecha.size === 0) {
+                throw new Error(`Las fechas del encabezado no coinciden con SEM ${String(numSem).padStart(2, '0')}.`);
+            }
+
+            const anioFecha = aniosFecha.size ? [...aniosFecha][0] : null;
+            if (anioNombre !== null && anioFecha !== null && anioNombre !== anioFecha) {
+                throw new Error(`El a\u00f1o del nombre de la pesta\u00f1a contradice las fechas del encabezado (${anioFecha}).`);
+            }
+            return anioNombre !== null ? anioNombre : anioFecha;
         }
 
         async function procesarExcelProduccion(event) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
             if (typeof ExcelJS === 'undefined') {
-                alert('El motor de Excel aún está cargando. Intenta en 2 segundos.');
+                alert('El motor de Excel a\u00fan est\u00e1 cargando. Intenta en 2 segundos.');
                 return;
             }
 
@@ -18,14 +65,16 @@ function numVal(v) {
                 const wb = new ExcelJS.Workbook();
                 await wb.xlsx.load(buffer);
 
-                const semanasMap = new Map();
-                const detalleLotes = [];
+                const hojasCandidatas = [];
+                let errorValidacion = null;
 
                 wb.eachSheet(ws => {
-                    const matchSem = ws.name.trim().match(/^SEM\s*(\d+)/i);
+                    if (errorValidacion) return;
+                    const matchSem = ws.name.trim().match(/^SEM\s*(\d+)(?:\s*[-_/]\s*(20\d{2}))?$/i);
                     if (!matchSem) return;
                     const numSem = parseInt(matchSem[1], 10);
-                    if (!numSem) return;
+                    if (!Number.isInteger(numSem) || numSem < 1 || numSem > 53) return;
+                    const anioNombre = matchSem[2] ? parseInt(matchSem[2], 10) : null;
 
                     let headerRowIdx = 9;
                     for (let r = 6; r <= 12; r++) {
@@ -40,35 +89,74 @@ function numVal(v) {
                         }
                     }
 
-                    let anio = null;
-                    for (let r = 1; r <= headerRowIdx; r++) {
-                        ws.getRow(r).eachCell(cell => {
-                            const v = cell.value;
-                            if (v instanceof Date) anio = v.getUTCFullYear();
-                            else if (typeof v === 'string') {
-                                const mAnio = v.match(/20(2[5-9]|3[0-9])/);
-                                if (mAnio) anio = parseInt(mAnio[0], 10);
-                            }
-                        });
+                    const { fechas, anios } = _extraerPistasFechaCabeceraExcel(ws, headerRowIdx);
+                    let anioResuelto;
+                    try {
+                        anioResuelto = _resolverAnioHojaExcel(numSem, anioNombre, fechas);
+                    } catch (err) {
+                        errorValidacion = err.message;
+                        return;
                     }
 
-                    const ultimaFechaClima = (window.REGISTROS_GLOBALES && window.REGISTROS_GLOBALES.length)
-                        ? window.REGISTROS_GLOBALES[window.REGISTROS_GLOBALES.length - 1].fecha
-                        : new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
-                    const anioRef = parseInt(ultimaFechaClima.slice(0, 4), 10) || new Date().getFullYear();
-                    const semRef = calcularNumSemanaOperativa(ultimaFechaClima, anioRef);
-
-                    if (!anio) {
-                        anio = (numSem > semRef + 4) ? anioRef - 1 : anioRef;
-                    } else if (numSem <= 10 && anio < anioRef) {
-                        anio = anioRef;
+                    if (anioResuelto === null && anios.length) {
+                        const unicos = Array.from(new Set(anios));
+                        if (unicos.length === 1) {
+                            anioResuelto = unicos[0];
+                        }
                     }
 
-                    const infoSem = obtenerRangoSemanaOperativa(numSem, anio);
-                    semanasMap.set(numSem, infoSem);
+                    hojasCandidatas.push({
+                        ws,
+                        sheetName: ws.name,
+                        numSem,
+                        anio: anioResuelto,
+                        headerRowIdx
+                    });
+                });
 
-                    ws.eachRow((row, rowNumber) => {
-                        if (rowNumber <= headerRowIdx) return;
+                if (errorValidacion) {
+                    alert(errorValidacion);
+                    return;
+                }
+
+                // Propagar anio solo entre hojas correlativas dentro del mismo libro
+                for (let i = 0; i < hojasCandidatas.length; i++) {
+                    const h = hojasCandidatas[i];
+                    if (h.anio !== null) continue;
+                    if (i > 0 && hojasCandidatas[i - 1].anio !== null) {
+                        const prev = hojasCandidatas[i - 1];
+                        if (prev.numSem >= 51 && h.numSem <= 3) h.anio = prev.anio + 1;
+                        else if (prev.numSem < h.numSem && (h.numSem - prev.numSem) <= 6) h.anio = prev.anio;
+                    }
+                    if (h.anio === null && i + 1 < hojasCandidatas.length && hojasCandidatas[i + 1].anio !== null) {
+                        const next = hojasCandidatas[i + 1];
+                        if (h.numSem >= 51 && next.numSem <= 3) h.anio = next.anio - 1;
+                        else if (h.numSem < next.numSem && (next.numSem - h.numSem) <= 6) h.anio = next.anio;
+                    }
+                }
+
+                const sinAnio = hojasCandidatas.filter(h => h.anio === null).map(h => h.sheetName);
+                if (sinAnio.length) {
+                    alert(
+                        `Ambig\u00fcedad de a\u00f1o en pesta\u00f1as sin fecha expl\u00edcita: ${sinAnio.join(', ')}. ` +
+                        'Incluye el a\u00f1o o una fecha de semana en el encabezado de la hoja (ej. 2026 o 03/01/2026).'
+                    );
+                    return;
+                }
+
+                const semanasMap = new Map();
+                const detalleLotes = [];
+
+                for (const h of hojasCandidatas) {
+                    const infoSem = obtenerRangoSemanaOperativa(h.numSem, h.anio);
+                    if (semanasMap.has(infoSem.claveSem)) {
+                        alert(`Semana duplicada para el mismo a\u00f1o en el libro: ${infoSem.etiqueta} (${h.anio}) en pesta\u00f1a '${h.sheetName}'.`);
+                        return;
+                    }
+                    semanasMap.set(infoSem.claveSem, infoSem);
+
+                    h.ws.eachRow((row, rowNumber) => {
+                        if (rowNumber <= h.headerRowIdx) return;
                         const fase = String(row.getCell(2).value || '').trim();
                         if (fase.toUpperCase().includes('TOTAL')) return;
 
@@ -78,7 +166,7 @@ function numVal(v) {
                         const numGalpon = obtenerNumGalpon(glpRaw);
                         if (!numGalpon || numGalpon > TOTAL_GALPONES_GRANJA) return;
 
-                        const galponNombre = `Galpón ${String(numGalpon).padStart(2, '0')}`;
+                        const galponNombre = `Galp\u00f3n ${String(numGalpon).padStart(2, '0')}`;
                         const zona = numGalpon <= 9 ? 'Arias' : 'Castillo';
                         const linea = String(row.getCell(3).value || '').trim();
                         const avesActual = numVal(row.getCell(5).value) ?? 0;
@@ -105,7 +193,9 @@ function numVal(v) {
                             : 0;
 
                         detalleLotes.push({
-                            numSem,
+                            anio: infoSem.anio,
+                            numSem: infoSem.numSem,
+                            claveSem: infoSem.claveSem,
                             etiquetaSem: infoSem.etiqueta,
                             inicioSem: infoSem.inicio,
                             finSem: infoSem.fin,
@@ -137,17 +227,18 @@ function numVal(v) {
                             javasDiarias
                         });
                     });
-                });
+                }
 
                 if (!semanasMap.size || !detalleLotes.length) {
-                    alert('No se encontraron pestañas semanales válidas (ej. SEM 45, SEM 46, SEM 47) en el archivo.');
+                    alert('No se encontraron pesta\u00f1as semanales v\u00e1lidas (ej. SEM 45, SEM 46, SEM 47) en el archivo.');
                     return;
                 }
 
-                const semanas = Array.from(semanasMap.values()).sort((a, b) => a.numSem - b.numSem);
+                const semanas = Array.from(semanasMap.values()).sort((a, b) => a.claveSem.localeCompare(b.claveSem));
                 const consolidado = consolidarProduccionPorGalpon(semanas, detalleLotes);
+                const generadoEn = new Date().toISOString();
 
-                PRODUCCION_DATA = { semanas, consolidado, detalleLotes };
+                PRODUCCION_DATA = { semanas, consolidado, detalleLotes, generadoEn };
                 sincronizarSemanasConClima();
                 try {
                     localStorage.setItem(STORAGE_KEY_PROD, JSON.stringify(PRODUCCION_DATA));
@@ -158,8 +249,8 @@ function numVal(v) {
                 actualizarUIProduccionCargada();
                 cambiarVistaPrincipal('cruce');
             } catch (err) {
-                console.error('Error leyendo Excel de producción:', err);
-                alert('Error al procesar el archivo Excel. Verifica que sea un libro .xlsx válido.');
+                console.error('Error procesando Excel de producci\u00f3n:', err);
+                alert(`No se pudo leer el archivo Excel: ${err.message}`);
             } finally {
                 event.target.value = '';
             }
@@ -169,14 +260,20 @@ function numVal(v) {
             const resultado = [];
 
             semanas.forEach(sem => {
+                const claveObjetivo = obtenerClaveSem(sem);
+                if (!claveObjetivo) return;
+                const anioSem = Number(claveObjetivo.slice(0, 4));
+
                 for (let num = 1; num <= TOTAL_GALPONES_GRANJA; num++) {
-                    const galponNombre = `Galpón ${String(num).padStart(2, '0')}`;
+                    const galponNombre = `Galp\u00f3n ${String(num).padStart(2, '0')}`;
                     const zona = num <= 9 ? 'Arias' : 'Castillo';
-                    const lotes = detalleLotes.filter(d => d.numSem === sem.numSem && d.numGalpon === num);
+                    const lotes = (detalleLotes || []).filter(d => obtenerClaveSem(d) === claveObjetivo && d.numGalpon === num);
 
                     if (!lotes.length) {
                         resultado.push({
+                            anio: anioSem,
                             numSem: sem.numSem,
+                            claveSem: claveObjetivo,
                             etiquetaSem: sem.etiqueta,
                             inicioSem: sem.inicio,
                             finSem: sem.fin,
@@ -185,9 +282,9 @@ function numVal(v) {
                             galpon: galponNombre,
                             zona,
                             estadoOperativo: num === 18 ? 'sin_metricas' : 'sin_datos',
-                            etiquetaEstado: num === 18 ? 'Sin métricas' : 'Sin registro',
-                            linea: '—',
-                            fase: '—',
+                            etiquetaEstado: num === 18 ? 'Sin m\u00e9tricas' : 'Sin registro',
+                            linea: '\u2014',
+                            fase: '\u2014',
                             edadSem: null,
                             avesActual: 0,
                             postStd: null,
@@ -211,18 +308,18 @@ function numVal(v) {
                     const totalJavas = lotes.reduce((acc, x) => acc + (x.javasDiarias || 0), 0);
                     const lineasUnicas = Array.from(new Set(lotes.map(x => x.linea).filter(Boolean)));
                     const fasesUnicas = Array.from(new Set(lotes.map(x => x.fase).filter(Boolean)));
-                    const ventaFlag = lotes.some(x => x.ventaEstado.toUpperCase().includes('VENTA'));
+                    const ventaFlag = lotes.some(x => (x.ventaEstado || '').toUpperCase().includes('VENTA'));
 
                     const pond = campo => {
                         let s = 0, w = 0;
                         lotes.forEach(x => {
-                            if (x[campo] !== null && x.avesActual > 0) {
+                            if (x[campo] !== null && x[campo] !== undefined && x.avesActual > 0) {
                                 s += x[campo] * x.avesActual;
                                 w += x.avesActual;
                             }
                         });
                         if (w > 0) return s / w;
-                        const validos = lotes.map(x => x[campo]).filter(v => v !== null);
+                        const validos = lotes.map(x => x[campo]).filter(v => v !== null && v !== undefined);
                         return validos.length ? validos.reduce((a, b) => a + b, 0) / validos.length : null;
                     };
 
@@ -234,7 +331,7 @@ function numVal(v) {
                             etiquetaEstado = 'En limpieza';
                         } else if (num === 18) {
                             estadoOperativo = 'sin_metricas';
-                            etiquetaEstado = 'Sin métricas';
+                            etiquetaEstado = 'Sin m\u00e9tricas';
                         } else if (ventaFlag || num === 10) {
                             estadoOperativo = 'venta';
                             etiquetaEstado = 'En venta';
@@ -250,7 +347,9 @@ function numVal(v) {
                     const mortSemPct = totalAves > 0 ? (totalMuertos / (totalAves + totalMuertos)) * 100 : null;
 
                     resultado.push({
+                        anio: anioSem,
                         numSem: sem.numSem,
+                        claveSem: claveObjetivo,
                         etiquetaSem: sem.etiqueta,
                         inicioSem: sem.inicio,
                         finSem: sem.fin,
@@ -260,8 +359,8 @@ function numVal(v) {
                         zona,
                         estadoOperativo,
                         etiquetaEstado,
-                        linea: lineasUnicas.join(' + ') || '—',
-                        fase: fasesUnicas.join(' / ') || '—',
+                        linea: lineasUnicas.join(' + ') || '\u2014',
+                        fase: fasesUnicas.join(' / ') || '\u2014',
                         edadSem: totalAves > 0 ? lotes[0].edadSem : null,
                         avesActual: totalAves,
                         postStd,
@@ -283,51 +382,103 @@ function numVal(v) {
             return resultado;
         }
 
-        function calcularNumSemanaOperativa(fechaIso, anio = 2026) {
-            const [y, m, d] = fechaIso.split('-').map(Number);
-            const fechaUtc = Date.UTC(y, m - 1, d);
-            const ene1 = new Date(Date.UTC(anio, 0, 1));
-            const diaSem = ene1.getUTCDay();
-            const offsetSab = (6 - diaSem + 7) % 7;
-            const primerSabado = Date.UTC(anio, 0, 1 + offsetSab);
-            const diffDias = Math.floor((fechaUtc - primerSabado) / 86400000);
-            return diffDias < 0 ? 1 : Math.floor(diffDias / 7) + 1;
+        function _normalizarEstructuraProduccion(rawObj) {
+            if (!rawObj || !Array.isArray(rawObj.semanas)) return null;
+            const semanasNorm = [];
+            const clavesValidas = new Set();
+
+            for (const s of rawObj.semanas) {
+                const clave = obtenerClaveSem(s);
+                if (!clave) return null;
+                const anio = Number(clave.slice(0, 4));
+                const numSem = Number(clave.slice(6, 8));
+                const rango = (s.inicio && s.fin)
+                    ? {
+                        anio,
+                        numSem,
+                        claveSem: clave,
+                        etiqueta: s.etiqueta || `SEM ${String(numSem).padStart(2, '0')}`,
+                        inicio: s.inicio,
+                        fin: s.fin,
+                        textoRango: s.textoRango || `S\u00e1b ${formatearFechaDiaMes(s.inicio)} \u2013 Vie ${formatearFechaDiaMes(s.fin)}`
+                    }
+                    : obtenerRangoSemanaOperativa(numSem, anio);
+                if (!clavesValidas.has(clave)) {
+                    clavesValidas.add(clave);
+                    semanasNorm.push(rango);
+                }
+            }
+
+            const lotesRaw = Array.isArray(rawObj.detalleLotes) ? rawObj.detalleLotes : [];
+            const lotesNorm = [];
+            for (const d of lotesRaw) {
+                const clave = obtenerClaveSem(d);
+                if (!clave) return null;
+                const anio = Number(clave.slice(0, 4));
+                const numSem = Number(clave.slice(6, 8));
+                const rango = obtenerRangoSemanaOperativa(numSem, anio);
+                if (!clavesValidas.has(clave)) {
+                    clavesValidas.add(clave);
+                    semanasNorm.push(rango);
+                }
+                lotesNorm.push({
+                    ...d,
+                    anio,
+                    numSem,
+                    claveSem: clave,
+                    etiquetaSem: d.etiquetaSem || rango.etiqueta,
+                    inicioSem: d.inicioSem || rango.inicio,
+                    finSem: d.finSem || rango.fin,
+                    textoRango: d.textoRango || rango.textoRango
+                });
+            }
+
+            semanasNorm.sort((a, b) => a.claveSem.localeCompare(b.claveSem));
+            return {
+                semanas: semanasNorm,
+                detalleLotes: lotesNorm,
+                generadoEn: typeof rawObj.generadoEn === 'string' ? rawObj.generadoEn : null
+            };
         }
 
         function sincronizarSemanasConClima() {
             const registros = window.REGISTROS_GLOBALES || [];
             if (!registros.length && !PRODUCCION_DATA.semanas.length) return;
 
-            let minFecha = null;
-            let maxFecha = null;
-            registros.forEach(r => {
-                if (!r.fecha) return;
-                if (!minFecha || r.fecha < minFecha) minFecha = r.fecha;
-                if (!maxFecha || r.fecha > maxFecha) maxFecha = r.fecha;
+            const semanasMap = new Map();
+            (PRODUCCION_DATA.semanas || []).forEach(s => {
+                const clave = obtenerClaveSem(s);
+                if (!clave) return;
+                const anio = Number(clave.slice(0, 4));
+                const numSem = Number(clave.slice(6, 8));
+                const rango = (s.inicio && s.fin)
+                    ? { ...s, anio, numSem, claveSem: clave }
+                    : obtenerRangoSemanaOperativa(numSem, anio);
+                semanasMap.set(clave, rango);
             });
 
-            const hoyIso = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
-            if (!maxFecha || hoyIso > maxFecha) maxFecha = hoyIso;
-            const anioRef = parseInt(maxFecha.slice(0, 4), 10) || 2026;
-
-            const semanasMap = new Map();
-            PRODUCCION_DATA.semanas.forEach(s => semanasMap.set(s.numSem, s));
-
-            const semMax = calcularNumSemanaOperativa(maxFecha, anioRef);
-            const semMin = semanasMap.size
-                ? Math.min(...semanasMap.keys())
-                : (minFecha ? calcularNumSemanaOperativa(minFecha, anioRef) : semMax);
+            const fechasUnicas = new Set();
+            registros.forEach(r => {
+                if (r.fecha && /^\d{4}-\d{2}-\d{2}$/.test(r.fecha)) {
+                    fechasUnicas.add(r.fecha);
+                }
+            });
 
             let huboNuevas = false;
-            for (let num = semMin; num <= semMax; num++) {
-                if (!semanasMap.has(num)) {
-                    semanasMap.set(num, obtenerRangoSemanaOperativa(num, anioRef));
-                    huboNuevas = true;
+            fechasUnicas.forEach(fechaIso => {
+                try {
+                    const semOp = calcularSemanaOperativaDesdeFecha(fechaIso);
+                    if (!semanasMap.has(semOp.claveSem)) {
+                        semanasMap.set(semOp.claveSem, semOp);
+                        huboNuevas = true;
+                    }
+                } catch (_) {
+                    // Ignorar fechas fuera de rango operativo
                 }
-            }
+            });
 
             if (huboNuevas || !PRODUCCION_DATA.consolidado.length) {
-                const semanasOrdenadas = Array.from(semanasMap.values()).sort((a, b) => a.numSem - b.numSem);
+                const semanasOrdenadas = Array.from(semanasMap.values()).sort((a, b) => a.claveSem.localeCompare(b.claveSem));
                 PRODUCCION_DATA.semanas = semanasOrdenadas;
                 PRODUCCION_DATA.consolidado = consolidarProduccionPorGalpon(semanasOrdenadas, PRODUCCION_DATA.detalleLotes || []);
             }
@@ -336,13 +487,13 @@ function numVal(v) {
         function exportarProduccionJson() {
             const lotes = PRODUCCION_DATA.detalleLotes || [];
             if (!lotes.length) {
-                alert('Primero carga un archivo Excel (.xlsx) con datos de producción para exportarlo.');
+                alert('Primero carga un archivo Excel (.xlsx) con datos de producci\u00f3n para exportarlo.');
                 return;
             }
-            const semsConExcel = new Set(lotes.map(d => d.numSem));
-            const semanasBase = (PRODUCCION_DATA.semanas || []).filter(s => semsConExcel.has(s.numSem));
+            const clavesConExcel = new Set(lotes.map(d => obtenerClaveSem(d)).filter(Boolean));
+            const semanasBase = (PRODUCCION_DATA.semanas || []).filter(s => clavesConExcel.has(obtenerClaveSem(s)));
             const payload = {
-                generadoEn: new Date().toISOString(),
+                generadoEn: PRODUCCION_DATA.generadoEn || new Date().toISOString(),
                 semanas: semanasBase,
                 detalleLotes: lotes
             };
@@ -357,6 +508,37 @@ function numVal(v) {
             URL.revokeObjectURL(url);
         }
 
+        function _debeActualizarProduccionCompartida(compartida, local = PRODUCCION_DATA) {
+            const lotesLocales = local.detalleLotes || [];
+            if (!lotesLocales.length) return true;
+
+            const tsComp = compartida.generadoEn ? Date.parse(compartida.generadoEn) : NaN;
+            const tsLocal = local.generadoEn ? Date.parse(local.generadoEn) : NaN;
+            const localMasReciente = Number.isFinite(tsLocal) &&
+                (!Number.isFinite(tsComp) || tsLocal > tsComp);
+            if (localMasReciente) return false;
+
+            const clavesLocales = new Set((local.semanas || []).map(s => obtenerClaveSem(s)).filter(Boolean));
+            const clavesComp = compartida.semanas.map(s => s.claveSem);
+            const maxClaveComp = clavesComp.length ? clavesComp[clavesComp.length - 1] : '';
+            const maxClaveLocal = lotesLocales.map(d => obtenerClaveSem(d) || '').sort().pop() || '';
+            const haySemanaNueva = clavesComp.some(c => !clavesLocales.has(c));
+            const esMasRecientePorFecha = Number.isFinite(tsComp) &&
+                (!Number.isFinite(tsLocal) || tsComp > tsLocal);
+
+            const semsLocalBase = (local.semanas || []).filter(s =>
+                lotesLocales.some(d => obtenerClaveSem(d) === obtenerClaveSem(s))
+            );
+            const cambioContenido =
+                generarHuellaProduccion(compartida.semanas, compartida.detalleLotes) !==
+                generarHuellaProduccion(semsLocalBase, lotesLocales);
+
+            return esMasRecientePorFecha ||
+                maxClaveComp > maxClaveLocal ||
+                haySemanaNueva ||
+                cambioContenido;
+        }
+
         async function cargarProduccionCompartida() {
             try {
                 const urlProd = window.location.protocol === 'file:'
@@ -364,25 +546,34 @@ function numVal(v) {
                     : `data/produccion.json?t=${Date.now()}`;
                 const resp = await fetch(urlProd, { cache: 'no-store' });
                 if (!resp.ok) return;
-                const compartido = await resp.json();
-                if (!compartido || !Array.isArray(compartido.detalleLotes) || !compartido.detalleLotes.length) return;
+                const compartidoRaw = await resp.json();
+                if (!compartidoRaw || !Array.isArray(compartidoRaw.detalleLotes) || !compartidoRaw.detalleLotes.length) return;
 
-                const lotesLocales = PRODUCCION_DATA.detalleLotes || [];
-                const maxSemComp = Math.max(...compartido.detalleLotes.map(d => d.numSem || 0));
-                const maxSemLocal = lotesLocales.length ? Math.max(...lotesLocales.map(d => d.numSem || 0)) : 0;
-
-                if (!lotesLocales.length || maxSemComp > maxSemLocal || compartido.detalleLotes.length > lotesLocales.length) {
-                    const semanas = Array.isArray(compartido.semanas)
-                        ? [...compartido.semanas].sort((a, b) => a.numSem - b.numSem)
-                        : [];
-                    const consolidado = consolidarProduccionPorGalpon(semanas, compartido.detalleLotes);
-                    PRODUCCION_DATA = { semanas, consolidado, detalleLotes: compartido.detalleLotes };
-                    sincronizarSemanasConClima();
-                    actualizarUIProduccionCargada();
-                    if (vistaPrincipalActual === 'cruce') renderizarVistaCruce();
+                const normComp = _normalizarEstructuraProduccion(compartidoRaw);
+                if (!normComp || !normComp.detalleLotes.length) {
+                    console.warn('data/produccion.json contiene semanas ambiguas sin a\u00f1o o fechas v\u00e1lidas; se omite carga.');
+                    return;
                 }
-            } catch (_) {
-                // Silencioso si aun no existe data/produccion.json o se abre en modo file://
+
+                if (!_debeActualizarProduccionCompartida(normComp, PRODUCCION_DATA)) return;
+
+                const consolidado = consolidarProduccionPorGalpon(normComp.semanas, normComp.detalleLotes);
+                PRODUCCION_DATA = {
+                    semanas: normComp.semanas,
+                    consolidado,
+                    detalleLotes: normComp.detalleLotes,
+                    generadoEn: normComp.generadoEn
+                };
+                sincronizarSemanasConClima();
+                try {
+                    localStorage.setItem(STORAGE_KEY_PROD, JSON.stringify(PRODUCCION_DATA));
+                } catch (_) {
+                    // Ignorar cuota de almacenamiento llena
+                }
+                actualizarUIProduccionCargada();
+                if (vistaPrincipalActual === 'cruce') renderizarVistaCruce();
+            } catch (err) {
+                console.warn('No se pudo cargar la producci?n compartida:', err);
             }
         }
 
@@ -391,12 +582,21 @@ function numVal(v) {
                 const raw = localStorage.getItem(STORAGE_KEY_PROD);
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    if (parsed && Array.isArray(parsed.semanas) && parsed.semanas.length) {
-                        PRODUCCION_DATA = parsed;
+                    const norm = _normalizarEstructuraProduccion(parsed);
+                    if (norm && norm.semanas.length) {
+                        PRODUCCION_DATA = {
+                            semanas: norm.semanas,
+                            consolidado: consolidarProduccionPorGalpon(norm.semanas, norm.detalleLotes),
+                            detalleLotes: norm.detalleLotes,
+                            generadoEn: norm.generadoEn
+                        };
+                    } else if (parsed && Array.isArray(parsed.semanas) && parsed.semanas.length) {
+                        console.warn('Cach\u00e9 local de producci\u00f3n descartado por registros ambiguos sin a\u00f1o ni fechas.');
+                        localStorage.removeItem(STORAGE_KEY_PROD);
                     }
                 }
             } catch (e) {
-                console.warn('Error restaurando producción guardada:', e);
+                console.warn('Error restaurando producci\u00f3n guardada:', e);
             }
             sincronizarSemanasConClima();
             if (PRODUCCION_DATA.semanas.length) {
@@ -409,44 +609,54 @@ function numVal(v) {
             const sems = PRODUCCION_DATA.semanas;
             const selectSem = document.getElementById('filtro-semana');
             const prevVal = selectSem.value;
+            const multiAnio = tieneMultiplesAniosProduccion(sems);
 
-            selectSem.innerHTML = '<option value="todas">Todas las semanas (Sáb–Vie)</option>';
+            selectSem.innerHTML = '<option value="todas">Todas las semanas (S\u00e1b\u2013Vie)</option>';
             [...sems].reverse().forEach((s, idx) => {
                 const opt = document.createElement('option');
-                opt.value = String(s.numSem);
-                opt.textContent = `${s.etiqueta} · ${s.textoRango}${idx === 0 ? ' (Última)' : ''}`;
+                opt.value = s.claveSem;
+                const etq = formatearEtiquetaSemana(s, multiAnio);
+                opt.textContent = `${etq} \u00b7 ${s.textoRango}${idx === 0 ? ' (\u00daltima)' : ''}`;
                 selectSem.appendChild(opt);
             });
 
             if (sems.length > 0) {
-                const primera = sems[0].etiqueta;
-                const ultima = sems[sems.length - 1].etiqueta;
-                const rangoStr = sems.length === 1 ? primera : `${primera}–${ultima}`;
-                const semsConExcel = new Set((PRODUCCION_DATA.detalleLotes || []).map(d => d.numSem));
-                const excelStr = semsConExcel.size
-                    ? `SEM ${String(Math.min(...semsConExcel)).padStart(2, '0')}–${String(Math.max(...semsConExcel)).padStart(2, '0')}`
-                    : 'Sin Excel';
+                const primera = formatearEtiquetaSemana(sems[0], multiAnio);
+                const ultima = formatearEtiquetaSemana(sems[sems.length - 1], multiAnio);
+                const rangoStr = sems.length === 1 ? primera : `${primera}\u2013${ultima}`;
+
+                const clavesExcel = Array.from(new Set(
+                    (PRODUCCION_DATA.detalleLotes || []).map(d => obtenerClaveSem(d)).filter(Boolean)
+                )).sort();
+                const semsExcelObjs = sems.filter(s => clavesExcel.includes(s.claveSem));
+                let excelStr = 'Sin Excel';
+                if (semsExcelObjs.length === 1) {
+                    excelStr = formatearEtiquetaSemana(semsExcelObjs[0], multiAnio);
+                } else if (semsExcelObjs.length > 1) {
+                    excelStr = `${formatearEtiquetaSemana(semsExcelObjs[0], multiAnio)}\u2013${formatearEtiquetaSemana(semsExcelObjs[semsExcelObjs.length - 1], multiAnio)}`;
+                }
+
                 document.getElementById('lbl-estado-prod').textContent = 'Subir Excel';
                 const btnSubir = document.getElementById('btn-subir-prod');
                 if (btnSubir) btnSubir.title = `Subir o actualizar Excel semanal (Cargado: ${excelStr})`;
                 document.getElementById('badge-tab-semanas').textContent = rangoStr;
                 const lblExcelInfo = document.getElementById('lbl-excel-cargado-info');
                 if (lblExcelInfo) {
-                    lblExcelInfo.textContent = semsConExcel.size
-                        ? `Datos productivos cargados: ${excelStr} · Semanas climáticas activas hasta ${ultima}`
-                        : `Solo telemetría climática (${rangoStr}) · Sube tu Excel para cruzar postura`;
+                    lblExcelInfo.textContent = clavesExcel.length
+                        ? `Datos productivos cargados: ${excelStr} \u00b7 Semanas clim\u00e1ticas activas hasta ${ultima}`
+                        : `Solo telemetr\u00eda clim\u00e1tica (${rangoStr}) \u00b7 Sube tu Excel para cruzar postura`;
                 }
 
-                if (prevVal && sems.some(s => String(s.numSem) === prevVal)) {
+                if (prevVal && (prevVal === 'todas' || sems.some(s => s.claveSem === prevVal))) {
                     selectSem.value = prevVal;
                 } else {
-                    selectSem.value = String(sems[sems.length - 1].numSem);
+                    selectSem.value = sems[sems.length - 1].claveSem;
                 }
                 actualizarEtiquetaRangoActivo();
 
                 const semAct = selectSem.value;
                 if (semAct !== 'todas') {
-                    const objS = sems.find(s => String(s.numSem) === semAct);
+                    const objS = sems.find(s => s.claveSem === semAct);
                     if (objS) {
                         asegurarMesesDisponibles(Array.from(new Set([objS.inicio.slice(0, 7), objS.fin.slice(0, 7)]))).then(() => {
                             if (vistaPrincipalActual === 'cruce') renderizarVistaCruce();
@@ -463,13 +673,14 @@ function numVal(v) {
                 lbl.textContent = 'Sin Excel cargado';
                 return;
             }
+            const multiAnio = tieneMultiplesAniosProduccion();
             if (val === 'todas') {
                 const s0 = PRODUCCION_DATA.semanas[0];
                 const sN = PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1];
-                lbl.textContent = `${s0.etiqueta} a ${sN.etiqueta} (${formatearFechaDiaMes(s0.inicio)} – ${formatearFechaDiaMes(sN.fin)})`;
+                lbl.textContent = `${formatearEtiquetaSemana(s0, multiAnio)} a ${formatearEtiquetaSemana(sN, multiAnio)} (${formatearFechaDiaMes(s0.inicio)} \u2013 ${formatearFechaDiaMes(sN.fin)})`;
             } else {
-                const found = PRODUCCION_DATA.semanas.find(s => String(s.numSem) === val);
-                lbl.textContent = found ? `${found.etiqueta} (${found.textoRango})` : 'Semana operativa';
+                const found = PRODUCCION_DATA.semanas.find(s => s.claveSem === val);
+                lbl.textContent = found ? `${formatearEtiquetaSemana(found, multiAnio)} (${found.textoRango})` : 'Semana operativa';
             }
         }
 
@@ -479,7 +690,7 @@ function numVal(v) {
             if (val === 'todas') {
                 await asegurarMesesDisponibles(window.MAMAY_MANIFEST?.meses || []);
             } else {
-                const objSem = PRODUCCION_DATA.semanas.find(s => String(s.numSem) === val);
+                const objSem = PRODUCCION_DATA.semanas.find(s => s.claveSem === val);
                 if (objSem) {
                     const mesesSem = Array.from(new Set([objSem.inicio.slice(0, 7), objSem.fin.slice(0, 7)]));
                     await asegurarMesesDisponibles(mesesSem);

@@ -224,5 +224,431 @@ class TestMonitorClima(unittest.TestCase):
             self.assertAlmostEqual(lote["javasDiarias"], (18000 * 0.935) / 360.0, places=4)
 
 
+    def test_actualizar_produccion_cruce_viernes_02_enero_2026(self):
+        from datetime import date
+        import actualizar_produccion as ap
+
+        # Viernes 02/01/2026 pertenece a SEM 52 de 2025 (27/12/2025 -> 02/01/2026)
+        sem_viernes = ap.calcular_num_semana_operativa("2026-01-02", 2025)
+        self.assertEqual(sem_viernes, 52)
+        rango = ap.obtener_rango_semana_operativa(52, 2025)
+        self.assertEqual((rango["inicio"], rango["fin"]), ("2025-12-27", "2026-01-02"))
+        self.assertEqual(ap.resolver_anio_desde_fecha(52, date(2026, 1, 2)), 2025)
+
+        # Sabado 03/01/2026 inicia SEM 01 de 2026
+        sem_sabado = ap.calcular_num_semana_operativa("2026-01-03", 2026)
+        self.assertEqual(sem_sabado, 1)
+        self.assertEqual(ap.resolver_anio_desde_fecha(1, date(2026, 1, 3)), 2026)
+
+    def _crear_fila_glp(self, glp="GLP01", aves=10000, post_std=92.0, post_sem=90.0, muertos=2):
+        fila = [None] * 24
+        fila[1] = "Postura"
+        fila[2] = "Hy-Line Brown"
+        fila[3] = glp
+        fila[4] = aves
+        fila[6] = post_std
+        fila[7] = post_sem
+        fila[10] = muertos
+        return fila
+
+    def test_actualizar_produccion_cruce_diciembre_enero_y_anios_repetidos(self):
+        from datetime import date
+        import openpyxl
+        import actualizar_produccion as ap
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ruta_xlsx = Path(tmpdir) / "prod_multi.xlsx"
+            wb = openpyxl.Workbook()
+
+            def preparar_hoja(ws, titulo, encabezado, fila_glp):
+                ws.title = titulo
+                ws.cell(row=1, column=1, value=encabezado)
+                for _ in range(7):
+                    ws.append([])
+                ws.append(["", "FASE", "LINEA", "GLP", "AVES", "EDAD",
+                           "P_STD", "P_SEM", "DIF", "VENTA", "MUERTOS"])
+                ws.append(fila_glp)
+
+            ws1 = wb.active
+            preparar_hoja(
+                ws1,
+                "SEM 52",
+                f"Semana del {date(2025, 12, 27):%d/%m/%Y} al {date(2026, 1, 2):%d/%m/%Y}",
+                self._crear_fila_glp("GLP01", 10000, 92.0, 91.5, 2),
+            )
+
+            ws2 = wb.create_sheet()
+            preparar_hoja(
+                ws2,
+                "SEM 01",
+                "Semana del 03/01/2026 al 09/01/2026",
+                self._crear_fila_glp("GLP01", 9990, 92.2, 92.1, 1),
+            )
+
+            ws3 = wb.create_sheet()
+            preparar_hoja(
+                ws3,
+                "SEM 01 - 2027",
+                "Reporte semanal 2027",
+                self._crear_fila_glp("GLP01", 9500, 91.0, 89.0, 3),
+            )
+
+            wb.save(ruta_xlsx)
+            wb.close()
+
+            res = ap.procesar_excel_produccion(ruta_xlsx)
+            claves = [s["claveSem"] for s in res["semanas"]]
+            self.assertEqual(claves, ["2025-S52", "2026-S01", "2027-S01"])
+            self.assertEqual(len(res["detalleLotes"]), 3)
+            self.assertEqual(
+                [lote["avesActual"] for lote in res["detalleLotes"]],
+                [10000, 9990, 9500],
+            )
+            self.assertIn("generadoEn", res)
+
+    def test_actualizar_produccion_rechaza_anio_nombre_con_fecha_contradictoria(self):
+        import openpyxl
+        import actualizar_produccion as ap
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ruta_xlsx = Path(tmpdir) / "anio_contradictorio.xlsx"
+            wb = openpyxl.Workbook()
+            ws = wb.active
+            ws.title = "SEM 01 - 2027"
+            ws.cell(row=1, column=1, value="Semana del 03/01/2026 al 09/01/2026")
+            for _ in range(7):
+                ws.append([])
+            ws.append(["", "FASE", "LINEA", "GLP", "AVES", "EDAD",
+                       "P_STD", "P_SEM", "DIF", "VENTA", "MUERTOS"])
+            ws.append(self._crear_fila_glp("GLP01", 9500, 91.0, 89.0, 3))
+            wb.save(ruta_xlsx)
+            wb.close()
+
+            with self.assertRaises(ValueError):
+                ap.procesar_excel_produccion(ruta_xlsx)
+
+    def test_actualizar_produccion_rechaza_ambiguedad_sin_fecha(self):
+        import openpyxl
+        import actualizar_produccion as ap
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ruta_xlsx = Path(tmpdir) / "sin_fecha.xlsx"
+            wb = openpyxl.Workbook()
+            ws = wb.active
+            ws.title = "SEM 10"
+            ws.append(["FASE", "LINEA", "GLP", "AVES"])
+            ws.append(self._crear_fila_glp("GLP01", 10000, 90.0, 90.0, 0))
+            wb.save(ruta_xlsx)
+
+            with self.assertRaises(ValueError):
+                ap.procesar_excel_produccion(ruta_xlsx)
+
+    def test_actualizar_produccion_rechaza_multiples_hojas_ambiguas_con_fecha_ref(self):
+        import openpyxl
+        import actualizar_produccion as ap
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ruta_xlsx = Path(tmpdir) / "multi_hojas.xlsx"
+            wb = openpyxl.Workbook()
+            ws1 = wb.active
+            ws1.title = "SEM 10"
+            ws1.append(["FASE", "LINEA", "GLP", "AVES"])
+            ws1.append(self._crear_fila_glp("GLP01", 10000, 90.0, 90.0, 0))
+
+            ws2 = wb.create_sheet("SEM 11")
+            ws2.append(["FASE", "LINEA", "GLP", "AVES"])
+            ws2.append(self._crear_fila_glp("GLP01", 9900, 90.0, 90.0, 1))
+            wb.save(ruta_xlsx)
+
+            with self.assertRaises(ValueError):
+                ap.procesar_excel_produccion(ruta_xlsx, fecha_ref_iso="2026-03-10")
+
+    def test_workflow_estructura_y_fallo_reintentos_push(self):
+        import os
+        import shutil
+        import subprocess
+        import tempfile
+
+        yml_txt = (REPO_ROOT / ".github" / "workflows" / "monitor_horario.yml").read_text(encoding="utf-8")
+        self.assertIn("cleanup_worktree()", yml_txt)
+        self.assertIn("trap cleanup_worktree EXIT", yml_txt)
+        self.assertIn('if [ "$gh_ok" != "true" ]; then', yml_txt)
+
+        bash_bin = shutil.which("bash")
+        if not bash_bin:
+            self.skipTest("Bash no disponible en este entorno Windows para ejecutar la simulacion del step.")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            fake_git = tmp_path / "git"
+            fake_git.write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8")
+            os.chmod(fake_git, 0o755)
+
+            script = (
+                "set -euo pipefail\n"
+                "push_ok=false\n"
+                "for i in 1 2 3; do\n"
+                "  if git pull --rebase origin main && git push origin main; then\n"
+                "    push_ok=true\n"
+                "    break\n"
+                "  fi\n"
+                "done\n"
+                'if [ "$push_ok" != "true" ]; then\n'
+                "  exit 1\n"
+                "fi\n"
+            )
+            env = os.environ.copy()
+            env["PATH"] = f"{tmp_path}{os.pathsep}{env.get('PATH', '')}"
+            proc = subprocess.run([bash_bin, "-c", script], env=env, capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 1)
+
+    def test_workflow_gh_pages_reconstruye_en_cada_reintento(self):
+        yml_txt = (REPO_ROOT / ".github" / "workflows" / "monitor_horario.yml").read_text(encoding="utf-8")
+        deploy_start = yml_txt.index("if git ls-remote --exit-code --heads origin gh-pages")
+        loop_start = yml_txt.index("for i in 1 2 3; do", deploy_start)
+        loop_end = yml_txt.index("\n            done", loop_start)
+        loop = yml_txt[loop_start:loop_end]
+
+        pos_cleanup = loop.index("cleanup_worktree")
+        pos_fetch = loop.index("git fetch origin gh-pages")
+        pos_worktree = loop.index("git worktree add .tmp_gh_pages origin/gh-pages")
+        pos_copy = loop.index("cp -r css js data .tmp_gh_pages/")
+        pos_push = loop.index("git push origin HEAD:gh-pages")
+
+        self.assertLess(pos_cleanup, pos_fetch)
+        self.assertLess(pos_fetch, pos_worktree)
+        self.assertLess(pos_worktree, pos_copy)
+        self.assertLess(pos_copy, pos_push)
+        self.assertIn("|| exit 1", loop)
+        self.assertIn('if [ "$gh_ok" != "true" ]; then', yml_txt[loop_end:])
+
+    def test_validar_extraccion_bfn_rechaza_incompletas_y_aborta_ciclo(self):
+        from unittest import mock
+
+        with self.assertRaises(mm.LecturaIncompletaError):
+            mm.validar_extraccion_bfn({})
+
+        with self.assertRaises(mm.LecturaIncompletaError):
+            mm.validar_extraccion_bfn({1: {"num": 1, "temp": None, "hum": None}})
+
+        parcial_14 = {
+            i: {"num": i, "activo": True, "temp": 22.0, "hum": 65.0, "ext": 20.0, "exp": 23.0}
+            for i in range(1, 15)
+        }
+        with self.assertRaises(mm.LecturaIncompletaError) as ctx:
+            mm.validar_extraccion_bfn(parcial_14, min_galpones_esperados=15)
+        self.assertIn("14/18", str(ctx.exception))
+        self.assertNotIn(15, parcial_14)
+
+        base_15 = {
+            i: {"num": i, "activo": True, "temp": 22.0, "hum": 65.0, "ext": 20.0, "exp": 23.0}
+            for i in range(1, 16)
+        }
+        diag = mm.validar_extraccion_bfn(base_15, min_galpones_esperados=15)
+        self.assertFalse(diag["incompleta"])
+        self.assertEqual(diag["faltantes"], [16, 17, 18])
+
+        with mock.patch.object(mm, "hay_internet", return_value=True), \
+             mock.patch.object(mm, "leer_tabla_survey", side_effect=mm.LecturaIncompletaError("incompleta")), \
+             mock.patch.object(mm, "guardar_cache_lectura") as m_cache, \
+             mock.patch.object(mm, "guardar_historial_csv") as m_csv:
+            with self.assertRaises(mm.LecturaIncompletaError):
+                mm.procesar_ciclo()
+            m_cache.assert_not_called()
+            m_csv.assert_not_called()
+
+    def test_frontend_clave_sem_multi_anio_y_sin_ambiguedad(self):
+        import shutil
+        import subprocess
+
+        js_files = [
+            "js/utils.js",
+            "js/produccion.js",
+            "js/app.js",
+            "js/charts.js",
+            "js/export-excel.js",
+            "js/modal.js",
+        ]
+        contenidos = {
+            ruta: (REPO_ROOT / ruta).read_text(encoding="utf-8")
+            for ruta in js_files
+        }
+
+        for ruta, txt in contenidos.items():
+            self.assertNotIn("anio = 2026", txt, f"{ruta} aun tiene anio = 2026")
+            self.assertNotIn("String(s.numSem)", txt, f"{ruta} aun filtra por String(s.numSem)")
+            self.assertNotIn("f.numSem ===", txt, f"{ruta} aun agrupa por f.numSem sin claveSem")
+            self.assertNotIn("p.numSem ===", txt, f"{ruta} aun busca por p.numSem sin claveSem")
+
+        for fn in (
+            "obtenerRangoSemanaOperativa",
+            "calcularSemanaOperativaDesdeFecha",
+            "resolverAnioDesdeFechaOperativa",
+            "obtenerClaveSem",
+            "tieneMultiplesAniosProduccion",
+            "formatearEtiquetaSemana",
+            "generarHuellaProduccion",
+        ):
+            self.assertIn(f"function {fn}(", contenidos["js/utils.js"])
+
+        self.assertIn("_normalizarEstructuraProduccion", contenidos["js/produccion.js"])
+        self.assertIn("generadoEn", contenidos["js/produccion.js"])
+
+        node_bin = shutil.which("node")
+        if node_bin:
+            js_harness = """
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+
+const utilsCode = fs.readFileSync('js/utils.js', 'utf8');
+const prodCode = fs.readFileSync('js/produccion.js', 'utf8');
+
+const storage = new Map();
+const sandbox = {
+  console,
+  Date,
+  Math,
+  Number,
+  String,
+  Boolean,
+  Array,
+  Object,
+  Set,
+  Map,
+  RegExp,
+  Error,
+  JSON,
+  isNaN,
+  parseInt,
+  parseFloat,
+  URL,
+  Blob: class Blob { constructor(parts) { this.parts = parts; } },
+  window: {
+    REGISTROS_GLOBALES: [
+      { fecha: '2026-01-02' },
+      { fecha: '2026-01-03' },
+      { fecha: '2027-01-04' }
+    ],
+    location: { protocol: 'https:' }
+  },
+  document: {
+    getElementById: () => ({ value: 'todas', textContent: '', innerHTML: '', appendChild() {} }),
+    createElement: () => ({ click() {} }),
+    body: { appendChild() {}, removeChild() {} }
+  },
+  localStorage: {
+    getItem: k => (storage.has(k) ? storage.get(k) : null),
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: k => storage.delete(k)
+  },
+  alert: msg => { throw new Error('ALERT:' + msg); },
+  asegurarMesesDisponibles: async () => {},
+  cambiarVistaPrincipal: () => {},
+  renderizarVistaCruce: () => {},
+  vistaPrincipalActual: 'clima',
+  fetch: async () => ({ ok: false })
+};
+vm.createContext(sandbox);
+vm.runInContext(utilsCode, sandbox);
+vm.runInContext(prodCode, sandbox);
+
+assert.throws(() => sandbox.obtenerRangoSemanaOperativa(1), /inv\\u00e1lido/);
+
+assert.throws(
+  () => sandbox.calcularSemanaOperativaDesdeFecha('2026-02-31'),
+  /inv\\u00e1lida/
+);
+assert.strictEqual(sandbox.resolverAnioDesdeFechaOperativa(1, '2026-02-31'), null);
+
+const semViernes = sandbox.calcularSemanaOperativaDesdeFecha('2026-01-02');
+assert.strictEqual(semViernes.claveSem, '2025-S52');
+assert.strictEqual(semViernes.inicio, '2025-12-27');
+assert.strictEqual(semViernes.fin, '2026-01-02');
+
+const semSabado = sandbox.calcularSemanaOperativaDesdeFecha('2026-01-03');
+assert.strictEqual(semSabado.claveSem, '2026-S01');
+
+assert.strictEqual(sandbox.resolverAnioDesdeFechaOperativa(52, '2026-01-02'), 2025);
+assert.strictEqual(sandbox.resolverAnioDesdeFechaOperativa(1, '2026-01-03'), 2026);
+assert.strictEqual(sandbox.resolverAnioDesdeFechaOperativa(10, '2026-01-03'), null);
+assert.strictEqual(sandbox._resolverAnioHojaExcel(1, null, ['2026-01-03', '2026-01-09']), 2026);
+assert.throws(
+  () => sandbox._resolverAnioHojaExcel(1, 2027, ['2026-01-03']),
+  /contradice/
+);
+
+assert.strictEqual(
+  sandbox._normalizarEstructuraProduccion({ semanas: [{ numSem: 12 }], detalleLotes: [] }),
+  null
+);
+
+const normMulti = sandbox._normalizarEstructuraProduccion({
+  generadoEn: '2027-01-05T10:00:00Z',
+  semanas: [
+    { numSem: 1, anio: 2026 },
+    { numSem: 1, anio: 2027 }
+  ],
+  detalleLotes: [
+    { numSem: 1, anio: 2026, numGalpon: 1, loteRaw: 'GLP01', avesActual: 10000, postSem: 90, postStd: 92, muertos: 2 },
+    { numSem: 1, anio: 2027, numGalpon: 1, loteRaw: 'GLP01', avesActual: 9500, postSem: 88, postStd: 91, muertos: 3 }
+  ]
+});
+assert.strictEqual(normMulti.semanas.length, 2);
+assert.strictEqual(normMulti.semanas[0].claveSem, '2026-S01');
+assert.strictEqual(normMulti.semanas[1].claveSem, '2027-S01');
+assert.strictEqual(sandbox.tieneMultiplesAniosProduccion(normMulti.semanas), true);
+assert.strictEqual(sandbox.formatearEtiquetaSemana(normMulti.semanas[0], true), 'SEM 01 (2026)');
+assert.strictEqual(sandbox.formatearEtiquetaSemana(normMulti.semanas[1], true), 'SEM 01 (2027)');
+
+const filaHuella = {
+  numSem: 1, anio: 2026, claveSem: '2026-S01',
+  numGalpon: 1, loteRaw: 'GLP01', avesActual: 10000, mortSemPct: 1.1
+};
+const huellaAntes = sandbox.generarHuellaProduccion([], [filaHuella]);
+const huellaDespues = sandbox.generarHuellaProduccion([], [{ ...filaHuella, mortSemPct: 1.2 }]);
+assert.notStrictEqual(huellaAntes, huellaDespues);
+
+const localNuevo = { ...normMulti, generadoEn: '2027-01-06T00:00:00Z' };
+const compartidoAntiguo = {
+  ...normMulti,
+  generadoEn: '2027-01-05T00:00:00Z',
+  detalleLotes: normMulti.detalleLotes.map(d => ({ ...d, postSem: d.postSem - 1 }))
+};
+assert.strictEqual(
+  sandbox._debeActualizarProduccionCompartida(compartidoAntiguo, localNuevo),
+  false
+);
+const compartidoNuevo = { ...compartidoAntiguo, generadoEn: '2027-01-07T00:00:00Z' };
+assert.strictEqual(
+  sandbox._debeActualizarProduccionCompartida(compartidoNuevo, localNuevo),
+  true
+);
+
+sandbox.__PRODUCCION_DATA_TEST__ = {
+  semanas: normMulti.semanas,
+  consolidado: sandbox.consolidarProduccionPorGalpon(normMulti.semanas, normMulti.detalleLotes),
+  detalleLotes: normMulti.detalleLotes,
+  generadoEn: normMulti.generadoEn
+};
+vm.runInContext('PRODUCCION_DATA = __PRODUCCION_DATA_TEST__', sandbox);
+sandbox.sincronizarSemanasConClima();
+const clavesSync = vm.runInContext(
+  'PRODUCCION_DATA.semanas.map(s => s.claveSem).join("|")',
+  sandbox
+);
+assert.strictEqual(clavesSync, '2025-S52|2026-S01|2027-S01');
+console.log('JS_HARNESS_OK');
+"""
+            proc = subprocess.run(
+                [node_bin, "-e", js_harness],
+                cwd=str(REPO_ROOT),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, f"Fallo harness JS: {proc.stderr}\n{proc.stdout}")
+            self.assertIn("JS_HARNESS_OK", proc.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

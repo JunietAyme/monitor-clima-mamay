@@ -497,7 +497,7 @@ def responder_consulta_bajo_demanda(comando_texto, chat_id):
             enviar_telegram(
                 f"✅ <b>TODA LA GRANJA EN RANGO ÓPTIMO</b>\n"
                 f"🕒 Lectura: <b>{fecha_hora}</b> ({etiqueta_antig})\n"
-                f"Los {len(todos)} galpones conectados están ≤ 23.0 °C y ≤ 72 % HR.",
+                f"Los {len(todos)} galpones conectados están ≤ {TEMP_PREV_LIMITE:.1f} °C y ≤ {HUM_PREV_LIMITE:.0f} % HR.",
                 chat_destino=chat_id,
             )
         else:
@@ -579,15 +579,25 @@ def extraer_filas_visibles(page, galpones):
     idx_hum = next((i for i, h in enumerate(headers) if "humedad" in h), None)
     idx_exp = next((i for i, h in enumerate(headers) if "experimentada" in h), None)
 
+    if filas_raw and (idx_temp is None or idx_hum is None):
+        raise RuntimeError(
+            f"Cambio de columnas detectado en BigFarmNet Survey (headers={headers}). "
+            "No se encontraron columnas obligatorias de temperatura/humedad."
+        )
+
     for celdas in filas_raw:
-        if len(celdas) < 4 or "Galpon" not in celdas[0]:
+        if len(celdas) < 4 or not re.search(r"galp[o\u00f3]n", celdas[0], re.IGNORECASE):
             continue
         num = extraer_numero_galpon(celdas[0])
         if num == 999:
+            logging.warning("Fila de BigFarmNet ignorada por numero de galpon invalido: %r", celdas[0])
             continue
 
         def val_idx(idx):
             return parsear_primer_numero(celdas[idx]) if idx is not None and idx < len(celdas) else None
+
+        if num in galpones:
+            logging.debug("Galpon %02d reaparecio en paginacion; actualizando lectura.", num)
 
         galpones[num] = {
             "num": num,
@@ -597,6 +607,53 @@ def extraer_filas_visibles(page, galpones):
             "hum": val_idx(idx_hum),
             "exp": val_idx(idx_exp),
         }
+
+
+class LecturaIncompletaError(RuntimeError):
+    """Error lanzado cuando BigFarmNet devuelve menos galpones del minimo operativo."""
+
+
+def validar_extraccion_bfn(galpones: dict, min_galpones_esperados: int | None = None) -> dict:
+    """Valida integridad de la extraccion BFN e impide guardar lecturas parciales."""
+    total_cfg = int(_CFG_GRANJA.get("total_galpones", 18))
+    min_req = int(min_galpones_esperados if min_galpones_esperados is not None else _CFG_GRANJA.get("min_galpones_validos", 15))
+    if not galpones:
+        raise LecturaIncompletaError("Extracción BigFarmNet vacía: 0 galpones leídos.")
+
+    con_datos_validos = [
+        g for g in galpones.values()
+        if g.get("temp") is not None or g.get("hum") is not None
+    ]
+    if not con_datos_validos:
+        raise LecturaIncompletaError(
+            f"Lectura BigFarmNet degradada: {len(galpones)} filas detectadas pero todas sin temperatura ni humedad."
+        )
+
+    esperados = set(range(1, total_cfg + 1))
+    faltantes = sorted(esperados - set(galpones.keys()))
+    faltantes_txt = ", ".join(f"G{n:02d}" for n in faltantes) or "ninguno"
+
+    if len(galpones) < min_req:
+        raise LecturaIncompletaError(
+            f"Extracción BigFarmNet incompleta: solo {len(galpones)}/{total_cfg} galpones leídos "
+            f"(mínimo requerido: {min_req}; faltan: {faltantes_txt}). "
+            "Se aborta el ciclo para evitar guardar lecturas parciales."
+        )
+
+    if faltantes:
+        logging.info(
+            "Extracción BigFarmNet válida: %d/%d galpones leídos (sin enlace BFN: %s).",
+            len(galpones),
+            total_cfg,
+            faltantes_txt,
+        )
+
+    return {
+        "total_leidos": len(galpones),
+        "con_metricas": len(con_datos_validos),
+        "faltantes": faltantes,
+        "incompleta": False,
+    }
 
 
 def ampliar_vista_todos_galpones(page, galpones):
@@ -616,23 +673,34 @@ def ampliar_vista_todos_galpones(page, galpones):
                 if opt_40.count() > 0:
                     opt_40.click(timeout=2500)
             page.wait_for_timeout(2500)
-    except Exception:
-        pass
+    except Exception as exc:
+        logging.warning("No se pudo ampliar el selector de filas BFN a 40 (se usara paginacion): %s", exc)
 
     extraer_filas_visibles(page, galpones)
 
-    if len(galpones) < 15:
+    total_cfg = int(_CFG_GRANJA.get("total_galpones", 18))
+    for pagina in range(2, 6):
+        if len(galpones) >= total_cfg:
+            break
+        antes = len(galpones)
         try:
             btn_sig = page.locator(
                 "button[aria-label*='siguiente' i], button[aria-label*='next' i], "
                 "button.mat-mdc-paginator-navigation-next, button.mat-paginator-navigation-next"
             ).first
-            if btn_sig.count() > 0 and btn_sig.is_enabled():
-                btn_sig.click(timeout=3000)
-                page.wait_for_timeout(3000)
-                extraer_filas_visibles(page, galpones)
-        except Exception:
-            pass
+            if btn_sig.count() == 0 or not btn_sig.is_enabled():
+                break
+            btn_sig.click(timeout=3000)
+            page.wait_for_timeout(2500)
+            extraer_filas_visibles(page, galpones)
+            if len(galpones) == antes:
+                logging.warning("Paginacion BFN pagina %d no aporto galpones nuevos; deteniendo recorrido.", pagina)
+                break
+        except Exception as exc:
+            logging.warning("Error avanzando paginacion BFN en pagina %d: %s", pagina, exc)
+            break
+
+    validar_extraccion_bfn(galpones)
 
 
 class SesionCaducadaError(RuntimeError):
@@ -821,7 +889,7 @@ def leer_tabla_survey():
             pass
         logging.warning(f"Timeout BFN ({te}). URL={url_act} | Titulo={titulo_act} | Texto={muestra_txt}")
         return {}
-    except SesionCaducadaError:
+    except (SesionCaducadaError, LecturaIncompletaError):
         raise
     except Exception as e:
         logging.error(f"Error de conexión o lectura en Survey: {e}")

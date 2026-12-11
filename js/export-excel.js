@@ -26,7 +26,7 @@ async function exportarExcelDashboard() {
                 } else if (mesFiltro !== 'todos') {
                     await asegurarMesesDisponibles([mesFiltro]);
                 } else if (semFiltro !== 'todas') {
-                    const objSExp = PRODUCCION_DATA.semanas.find(s => String(s.numSem) === semFiltro);
+                    const objSExp = PRODUCCION_DATA.semanas.find(s => s.claveSem === semFiltro);
                     if (objSExp) {
                         await asegurarMesesDisponibles(Array.from(new Set([objSExp.inicio.slice(0, 7), objSExp.fin.slice(0, 7)])));
                     }
@@ -122,12 +122,13 @@ async function exportarExcelDashboard() {
 
                 const avg = arr => arr.length ? Number((arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1)) : null;
 
+                const multiAnio = tieneMultiplesAniosProduccion();
                 const objSem = semFiltro !== 'todas'
-                    ? PRODUCCION_DATA.semanas.find(s => String(s.numSem) === semFiltro)
+                    ? PRODUCCION_DATA.semanas.find(s => s.claveSem === semFiltro)
                     : null;
 
                 const etiquetaPeriodo = objSem
-                    ? `${objSem.etiqueta} (${objSem.textoRango})`
+                    ? `${formatearEtiquetaSemana(objSem, multiAnio)} (${objSem.textoRango})`
                     : (diaFiltro !== 'todos' ? `Jornada ${formatearFechaCorta(diaFiltro)}` : (mesFiltro !== 'todos' ? `Período ${mesFiltro}` : 'Período Seleccionado'));
 
                 const subInfo = `${etiquetaPeriodo} | Galpones elegidos: ${seleccionadosTodos.length} | Semana operativa Sáb–Vie | Generado: ${new Date().toLocaleString('es-PE')}`;
@@ -184,10 +185,11 @@ async function exportarExcelDashboard() {
                 let filasCruce = [];
                 if (hayProd) {
                     filasCruce = obtenerRegistrosCruceFiltrados();
-                    const ultimaSemNum = semFiltro === 'todas'
-                        ? PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1].numSem
-                        : parseInt(semFiltro, 10);
-                    const filasUlt = filasCruce.filter(f => f.numSem === ultimaSemNum);
+                    const ultimaSemObj = semFiltro === 'todas'
+                        ? PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1]
+                        : (PRODUCCION_DATA.semanas.find(s => s.claveSem === semFiltro) || PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1]);
+                    const ultimaClaveSem = obtenerClaveSem(ultimaSemObj);
+                    const filasUlt = filasCruce.filter(f => f.claveSem === ultimaClaveSem);
                     const activas = filasUlt.filter(f => f.avesActual > 0);
 
                     const totAves = activas.reduce((a, b) => a + b.avesActual, 0);
@@ -271,10 +273,11 @@ async function exportarExcelDashboard() {
 
                     let avesZ = '—', postZ = '—', javasZ = '—';
                     if (hayProd) {
-                        const ultimaSemNum = semFiltro === 'todas'
-                            ? PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1].numSem
-                            : parseInt(semFiltro, 10);
-                        const fZ = filasCruce.filter(f => f.numSem === ultimaSemNum && f.zona === zona && f.avesActual > 0);
+                        const ultimaSemObj = semFiltro === 'todas'
+                            ? PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1]
+                            : (PRODUCCION_DATA.semanas.find(s => s.claveSem === semFiltro) || PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1]);
+                        const ultimaClaveSem = obtenerClaveSem(ultimaSemObj);
+                        const fZ = filasCruce.filter(f => f.claveSem === ultimaClaveSem && f.zona === zona && f.avesActual > 0);
                         const sumAves = fZ.reduce((a, b) => a + b.avesActual, 0);
                         const sumJavas = fZ.reduce((a, b) => a + b.javasDiarias, 0);
                         let sP = 0, wP = 0;
@@ -370,10 +373,11 @@ async function exportarExcelDashboard() {
                 chL1.destroy();
 
                 if (hayProd) {
-                    const ultimaSemNum = semFiltro === 'todas'
-                        ? PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1].numSem
-                        : parseInt(semFiltro, 10);
-                    const fUlt = filasCruce.filter(f => f.numSem === ultimaSemNum);
+                    const ultimaSemObj = semFiltro === 'todas'
+                        ? PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1]
+                        : (PRODUCCION_DATA.semanas.find(s => s.claveSem === semFiltro) || PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1]);
+                    const ultimaClaveSem = obtenerClaveSem(ultimaSemObj);
+                    const fUlt = filasCruce.filter(f => f.claveSem === ultimaClaveSem);
                     const cLine2 = crearCanvas(640, 310);
                     const chL2 = new Chart(cLine2.getContext('2d'), {
                         type: 'line',
@@ -590,7 +594,7 @@ async function exportarExcelDashboard() {
                 });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
-                const sufijo = objSem ? objSem.etiqueta.replace(/\s+/g, '') : (diaFiltro !== 'todos' ? diaFiltro : (mesFiltro !== 'todos' ? mesFiltro : 'Consolidado'));
+                const sufijo = objSem ? (objSem.claveSem || objSem.etiqueta.replace(/\s+/g, '')) : (diaFiltro !== 'todos' ? diaFiltro : (mesFiltro !== 'todos' ? mesFiltro : 'Consolidado'));
                 a.href = url;
                 a.download = `Reporte_Mamay_${sufijo}.xlsx`;
                 document.body.appendChild(a);
