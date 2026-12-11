@@ -184,5 +184,17 @@ class TestMonitorClima(unittest.TestCase):
             self.assertEqual(mock_tg_ok.call_count, 0)
 
 
+    def test_config_granja_json_sincronizado(self):
+        import json
+        cfg_file = REPO_ROOT / "data" / "config_granja.json"
+        self.assertTrue(cfg_file.is_file(), "Falta data/config_granja.json")
+        cfg = json.loads(cfg_file.read_text(encoding="utf-8"))
+        self.assertEqual(cfg["total_galpones"], 18)
+        be = cfg["umbrales"]["backend"]
+        self.assertEqual(be["temp_interior_prev"], 23.0)
+        self.assertEqual(be["temp_interior_crit"], 26.0)
+        self.assertEqual(be["hum_crit"], 80.0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,7 @@
-const UMBRAL_TEMP_PREV = 26.5;
-        const UMBRAL_TEMP_CRIT = 28.0;
-        const UMBRAL_HUM_PREV = 72.0;
-        const UMBRAL_HUM_CRIT = 80.0;
+let UMBRAL_TEMP_PREV = 26.5;
+        let UMBRAL_TEMP_CRIT = 28.0;
+        let UMBRAL_HUM_PREV = 72.0;
+        let UMBRAL_HUM_CRIT = 80.0;
         const TOTAL_GALPONES_GRANJA = 18;
         const STORAGE_KEY_PROD = 'mamay_produccion_semanal_v1';
 

@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 import re
 import csv
@@ -73,6 +74,18 @@ GALPONES_ARIAS = range(1, 10)      # G01 - G09
 GALPONES_CASTILLO = range(10, 18)  # G10 - G17 (16-17 pendientes de red)
 
 # Umbrales Climáticos (Normal -> Preventivo -> Crítico)
+def _cargar_config_granja() -> dict:
+    ruta_cfg = Path(__file__).resolve().parent / "data" / "config_granja.json"
+    try:
+        if ruta_cfg.is_file():
+            return json.loads(ruta_cfg.read_text(encoding="utf-8"))
+    except Exception:
+        pass
+    return {}
+
+_CFG_GRANJA = _cargar_config_granja()
+_UMB_BE = _CFG_GRANJA.get("umbrales", {}).get("backend", {})
+
 TEMP_PREV_LIMITE = 23.0
 TEMP_CRIT_LIMITE = 26.0
 HUM_PREV_LIMITE = 72.0

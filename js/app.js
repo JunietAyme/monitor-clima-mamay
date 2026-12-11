@@ -151,7 +151,24 @@ function recargarDatosEnVivo() {
             aplicarFiltros();
         }
 
-        function cargarDatos() {
+        async function cargarConfigGranja() {
+            try {
+                const resp = await fetch(`data/config_granja.json?v=${Date.now()}`, { cache: 'no-store' });
+                if (!resp.ok) return;
+                const cfg = await resp.json();
+                const d = cfg?.umbrales?.dashboard;
+                if (!d) return;
+                if (typeof d.sensacion_prev === 'number') UMBRAL_TEMP_PREV = d.sensacion_prev;
+                if (typeof d.sensacion_crit === 'number') UMBRAL_TEMP_CRIT = d.sensacion_crit;
+                if (typeof d.hum_prev === 'number') UMBRAL_HUM_PREV = d.hum_prev;
+                if (typeof d.hum_crit === 'number') UMBRAL_HUM_CRIT = d.hum_crit;
+            } catch (e) {
+                console.warn('Usando umbrales por defecto:', e);
+            }
+        }
+
+        async function cargarDatos() {
+            await cargarConfigGranja();
             const fuente = window.DATOS_MAMAY_RECIENTE || window.DATOS_MAMAY_AUTO;
             if (!fuente) {
                 document.getElementById('lbl-actualizado').innerText = "Sin datos";

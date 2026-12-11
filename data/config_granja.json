@@ -1,0 +1,29 @@
+{
+  "total_galpones": 18,
+  "zonas": {
+    "Arias": [
+      1,
+      9
+    ],
+    "Castillo": [
+      10,
+      18
+    ]
+  },
+  "umbrales": {
+    "backend": {
+      "temp_interior_prev": 23.0,
+      "temp_interior_crit": 26.0,
+      "sensacion_prev": 25.5,
+      "sensacion_crit": 28.0,
+      "hum_prev": 72.0,
+      "hum_crit": 80.0
+    },
+    "dashboard": {
+      "sensacion_prev": 26.5,
+      "sensacion_crit": 28.0,
+      "hum_prev": 72.0,
+      "hum_crit": 80.0
+    }
+  }
+}
