@@ -153,7 +153,7 @@ function recargarDatosEnVivo() {
 
         async function cargarConfigGranja() {
             try {
-                const resp = await fetch(`data/config_granja.json?v=${Date.now()}`, { cache: 'no-store' });
+                const resp = await fetch(`${window.MAMAY_DATA_BASE || (window.location.protocol === 'file:' ? 'https://junietayme.github.io/monitor-clima-mamay/' : '')}data/config_granja.json?v=${Date.now()}`, { cache: 'no-store' });
                 if (!resp.ok) return;
                 const cfg = await resp.json();
                 const d = cfg?.umbrales?.dashboard;
