@@ -12,7 +12,7 @@ import logging
 import threading
 import subprocess
 from logging.handlers import RotatingFileHandler
-from datetime import datetime, date, timedelta, timezone
+from datetime import datetime, timezone, date, timedelta, timezone
 TZ_LIMA = timezone(timedelta(hours=-5))
 def ahora_lima():
     return datetime.now(TZ_LIMA).replace(tzinfo=None)
@@ -626,6 +626,60 @@ class SesionCaducadaError(RuntimeError):
     pass
 
 
+def verificar_caducidad_sesion(estado: dict, horas_aviso: int = 36) -> bool:
+    """Revisa las cookies de MAMAY_BFN_SESSION y alerta por Telegram antes de que venzan."""
+    raw_sesion = os.getenv("MAMAY_BFN_SESSION", "").strip()
+    if not raw_sesion:
+        return False
+    try:
+        data = json.loads(raw_sesion)
+        cookies = data.get("cookies", []) if isinstance(data, dict) else []
+    except Exception:
+        return False
+
+    ahora_ts = datetime.now(timezone.utc).timestamp()
+    criticas = ("KEYCLOAK_IDENTITY", "KEYCLOAK_SESSION", "AUTH_SESSION_ID")
+    expiraciones = []
+
+    for c in cookies:
+        if not isinstance(c, dict):
+            continue
+        exp = c.get("expires")
+        dominio = str(c.get("domain", "")).lower()
+        nombre = str(c.get("name", ""))
+        if isinstance(exp, (int, float)) and exp > 0 and ("bigdutchman" in dominio or "bfn" in dominio):
+            es_critica = any(k in nombre.upper() for k in criticas)
+            expiraciones.append((0 if es_critica else 1, float(exp), nombre))
+
+    if not expiraciones:
+        return False
+
+    expiraciones.sort(key=lambda x: (x[0], x[1]))
+    _, exp_ts, nombre_cookie = expiraciones[0]
+    horas_restantes = (exp_ts - ahora_ts) / 3600.0
+
+    if horas_restantes <= 0 or horas_restantes > horas_aviso:
+        return False
+
+    tecnico = estado.setdefault("tecnico", {})
+    hoy_str = ahora_lima().strftime("%Y-%m-%d")
+    if tecnico.get("aviso_caducidad_fecha") == hoy_str:
+        return False
+
+    vence_lima = datetime.fromtimestamp(exp_ts, tz=timezone.utc).astimezone(TZ_LIMA)
+    msg = (
+        f"? <b>Sesi?n BigFarmNet pr?xima a vencer</b>\n"
+        f"La cookie <code>{nombre_cookie}</code> caduca en <b>{horas_restantes:.1f} h</b> "
+        f"({vence_lima.strftime('%d/%m %H:%M')} hora Lima).\n\n"
+        f"Ejecuta <code>renovar_sesion.ps1</code> en tu PC y actualiza el secret "
+        f"<code>MAMAY_BFN_SESSION</code> en GitHub para evitar cortes."
+    )
+    if enviar_telegram(msg, url_boton=""):
+        tecnico["aviso_caducidad_fecha"] = hoy_str
+        return True
+    return False
+
+
 def leer_tabla_survey():
     global alerta_sesion_enviada
     galpones = {}
@@ -959,6 +1013,7 @@ def procesar_ciclo(forzar_reporte=False):
 
     with lock_estado:
         estado = cargar_estado(hoy_str)
+        verificar_caducidad_sesion(estado)
         avisos_tecnicos = evaluar_salud_sensores(estado, galpones)
         alertas_criticas = []
         alertas_preventivas = []

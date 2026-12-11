@@ -154,5 +154,35 @@ class TestMonitorClima(unittest.TestCase):
                 self.assertEqual(res.returncode, 0, f"Error de sintaxis en {js_file.name}: {res.stderr}")
 
 
+    def test_alerta_preventiva_caducidad_sesion(self):
+        import json
+        from datetime import timezone
+        ahora_ts = datetime.now(timezone.utc).timestamp()
+
+        sesion_proxima = json.dumps({
+            "cookies": [
+                {"name": "KEYCLOAK_IDENTITY", "domain": "login.my.bigdutchman.com", "expires": ahora_ts + 12 * 3600}
+            ]
+        })
+        estado = {"tecnico": {}}
+        with patch.dict("os.environ", {"MAMAY_BFN_SESSION": sesion_proxima}), \
+             patch.object(mm, "enviar_telegram", return_value=True) as mock_tg:
+            enviado_1 = mm.verificar_caducidad_sesion(estado, horas_aviso=36)
+            enviado_2 = mm.verificar_caducidad_sesion(estado, horas_aviso=36)
+            self.assertTrue(enviado_1)
+            self.assertFalse(enviado_2)
+            self.assertEqual(mock_tg.call_count, 1)
+
+        sesion_vigente = json.dumps({
+            "cookies": [
+                {"name": "KEYCLOAK_IDENTITY", "domain": "login.my.bigdutchman.com", "expires": ahora_ts + 72 * 3600}
+            ]
+        })
+        with patch.dict("os.environ", {"MAMAY_BFN_SESSION": sesion_vigente}), \
+             patch.object(mm, "enviar_telegram", return_value=True) as mock_tg_ok:
+            self.assertFalse(mm.verificar_caducidad_sesion({"tecnico": {}}, horas_aviso=36))
+            self.assertEqual(mock_tg_ok.call_count, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
