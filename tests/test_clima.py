@@ -134,9 +134,6 @@ class TestMonitorClima(unittest.TestCase):
             self.assertEqual(len(filas), 2)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_frontend_sin_umbrales_viejos_ni_g02_fijo(self):
         import shutil, subprocess
         root = Path(__file__).resolve().parent.parent
@@ -155,3 +152,7 @@ if __name__ == "__main__":
             for js_file in sorted((root / "js").glob("*.js")):
                 res = subprocess.run([node_bin, "--check", str(js_file)], capture_output=True, text=True)
                 self.assertEqual(res.returncode, 0, f"Error de sintaxis en {js_file.name}: {res.stderr}")
+
+
+if __name__ == "__main__":
+    unittest.main()

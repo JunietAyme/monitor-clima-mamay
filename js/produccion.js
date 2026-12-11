@@ -27,8 +27,21 @@ function numVal(v) {
                     const numSem = parseInt(matchSem[1], 10);
                     if (!numSem) return;
 
+                    let headerRowIdx = 9;
+                    for (let r = 6; r <= 12; r++) {
+                        let encontrado = false;
+                        ws.getRow(r).eachCell(cell => {
+                            const txt = String(cell.value || '').toUpperCase();
+                            if (txt.includes('GLP')) encontrado = true;
+                        });
+                        if (encontrado) {
+                            headerRowIdx = r;
+                            break;
+                        }
+                    }
+
                     let anio = null;
-                    for (let r = 1; r <= 5; r++) {
+                    for (let r = 1; r <= headerRowIdx; r++) {
                         ws.getRow(r).eachCell(cell => {
                             const v = cell.value;
                             if (v instanceof Date) anio = v.getUTCFullYear();
@@ -43,28 +56,16 @@ function numVal(v) {
                         ? window.REGISTROS_GLOBALES[window.REGISTROS_GLOBALES.length - 1].fecha
                         : new Date().toISOString().slice(0, 10);
                     const anioRef = parseInt(ultimaFechaClima.slice(0, 4), 10) || new Date().getFullYear();
+                    const semRef = calcularNumSemanaOperativa(ultimaFechaClima, anioRef);
 
                     if (!anio) {
-                        anio = anioRef;
+                        anio = (numSem > semRef + 4) ? anioRef - 1 : anioRef;
                     } else if (numSem <= 10 && anio < anioRef) {
                         anio = anioRef;
                     }
 
                     const infoSem = obtenerRangoSemanaOperativa(numSem, anio);
                     semanasMap.set(numSem, infoSem);
-
-                    let headerRowIdx = 9;
-                    for (let r = 6; r <= 12; r++) {
-                        let encontrado = false;
-                        ws.getRow(r).eachCell(cell => {
-                            const txt = String(cell.value || '').toUpperCase();
-                            if (txt.includes('GLP')) encontrado = true;
-                        });
-                        if (encontrado) {
-                            headerRowIdx = r;
-                            break;
-                        }
-                    }
 
                     ws.eachRow((row, rowNumber) => {
                         if (rowNumber <= headerRowIdx) return;
@@ -371,7 +372,9 @@ function numVal(v) {
                 const maxSemLocal = lotesLocales.length ? Math.max(...lotesLocales.map(d => d.numSem || 0)) : 0;
 
                 if (!lotesLocales.length || maxSemComp > maxSemLocal || compartido.detalleLotes.length > lotesLocales.length) {
-                    const semanas = Array.isArray(compartido.semanas) ? compartido.semanas : [];
+                    const semanas = Array.isArray(compartido.semanas)
+                        ? [...compartido.semanas].sort((a, b) => a.numSem - b.numSem)
+                        : [];
                     const consolidado = consolidarProduccionPorGalpon(semanas, compartido.detalleLotes);
                     PRODUCCION_DATA = { semanas, consolidado, detalleLotes: compartido.detalleLotes };
                     sincronizarSemanasConClima();

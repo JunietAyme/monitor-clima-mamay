@@ -30,6 +30,8 @@
                     if (objSExp) {
                         await asegurarMesesDisponibles(Array.from(new Set([objSExp.inicio.slice(0, 7), objSExp.fin.slice(0, 7)])));
                     }
+                } else if (diaFiltro !== 'todos') {
+                    await asegurarMesesDisponibles([diaFiltro.slice(0, 7)]);
                 }
 
                 const seleccionadosTodos = CATALOGO_GALPONES.filter(g => galponesActivos.has(g));
@@ -145,7 +147,7 @@
                     'Alertas Prev. (≥26.5°)', 'Alertas Crít. (≥28.0°)'
                 ], C_BLUE_DARK);
 
-                const tempsAll = filtrados.map(r => r.temp).filter(v => v !== null);
+                const tempsAll = filtrados.map(r => sensTemp(r)).filter(v => v !== null);
                 const extsAll = filtrados.map(r => r.ext).filter(v => v !== null);
                 const humsAll = filtrados.map(r => r.hum).filter(v => v !== null);
                 let cntCrit = 0, cntPrev = 0;
@@ -263,7 +265,7 @@
 
                 ['Arias', 'Castillo'].forEach(zona => {
                     const regsZ = filtrados.filter(r => r.encargado === zona);
-                    const tZ = regsZ.map(r => r.temp).filter(v => v !== null);
+                    const tZ = regsZ.map(r => sensTemp(r)).filter(v => v !== null);
                     const hZ = regsZ.map(r => r.hum).filter(v => v !== null);
                     const critZ = regsZ.filter(r => sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_CRIT).length;
 
@@ -436,7 +438,7 @@
                             f.postSem !== null ? Number(f.postSem.toFixed(2)) : null,
                             f.postStd !== null ? Number(f.postStd.toFixed(2)) : null,
                             f.difPost !== null ? Number(f.difPost.toFixed(2)) : null,
-                            f.javasDiarias > 0 ? Math.round(f.javasDiarias) : null,
+                            f.avesActual > 0 ? Math.round(f.javasDiarias) : null,
                             f.aguaMl !== null ? Math.round(f.aguaMl) : null,
                             f.tempProm !== null ? Number(f.tempProm.toFixed(1)) : null,
                             f.tempMax !== null ? Number(f.tempMax.toFixed(1)) : null,
@@ -537,14 +539,14 @@
                         return sevB - sevA || b.fecha.localeCompare(a.fecha) || b.hora.localeCompare(a.hora);
                     });
 
-                aplicarBanner(wsAlert, `BITÁCORA DE ALERTAS CLIMÁTICAS (${incidencias.length} EVENTOS)`, subInfo, 9);
+                aplicarBanner(wsAlert, `BITÁCORA DE ALERTAS CLIMÁTICAS (${incidencias.length} EVENTOS)`, subInfo, 10);
                 estilizarHeaderTabla(wsAlert, 4, [
                     'Severidad', 'Fecha', 'Hora', 'Zona', 'Galpón',
-                    'Temp. Interior (°C)', 'Temp. Exterior (°C)', 'Humedad (%)', 'Motivo de Alerta'
+                    'Sensación (°C)', 'Temp. Interior (°C)', 'Temp. Exterior (°C)', 'Humedad (%)', 'Motivo de Alerta'
                 ], C_ORANGE);
 
                 if (!incidencias.length) {
-                    wsAlert.mergeCells(5, 1, 5, 9);
+                    wsAlert.mergeCells(5, 1, 5, 10);
                     const cOk = wsAlert.getCell(5, 1);
                     cOk.value = 'Sin incidencias climáticas en el período seleccionado (< 26.5°C y ≤ 72%).';
                     cOk.font = { name: 'Calibri', size: 10.5, italic: true, color: { argb: C_GREEN_TXT } };
@@ -555,30 +557,31 @@
                     incidencias.forEach((r, idx) => {
                         const row = wsAlert.getRow(5 + idx);
                         row.height = 20;
-                        const nivel = nivelPorSensacion(sensTemp(r));
+                        const sVal = sensTemp(r);
+                        const nivel = nivelPorSensacion(sVal);
                         const motivos = [];
-                        if (sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_CRIT) motivos.push(`Sens. crítica (${sensTemp(r).toFixed(1)}°C ≥ 28.0°C)`);
-                        else if (sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_PREV) motivos.push(`Sens. preventiva (${sensTemp(r).toFixed(1)}°C ≥ 26.5°C)`);
+                        if (sVal !== null && sVal >= UMBRAL_TEMP_CRIT) motivos.push(`Sens. crítica (${sVal.toFixed(1)}°C ≥ 28.0°C)`);
+                        else if (sVal !== null && sVal >= UMBRAL_TEMP_PREV) motivos.push(`Sens. preventiva (${sVal.toFixed(1)}°C ≥ 26.5°C)`);
                         if (r.hum !== null && r.hum > UMBRAL_HUM_CRIT) motivos.push(`Humedad crítica (${r.hum}% > 80%)`);
                         else if (r.hum !== null && r.hum > UMBRAL_HUM_PREV) motivos.push(`Humedad preventiva (${r.hum}% > 72%)`);
 
-                        ['', r.fecha, r.hora.slice(0, 5), r.encargado, r.galpon, r.temp, r.ext, r.hum, motivos.join(' · ')].forEach((v, cIdx) => {
+                        ['', r.fecha, r.hora.slice(0, 5), r.encargado, r.galpon, sVal, r.temp, r.ext, r.hum, motivos.join(' · ')].forEach((v, cIdx) => {
                             const c = row.getCell(cIdx + 1);
                             c.value = v !== null ? v : '—';
                             c.border = bordeFino;
                             c.font = { name: 'Calibri', size: 10, color: { argb: C_SLATE_DARK } };
-                            c.alignment = { vertical: 'middle', horizontal: cIdx === 8 ? 'left' : 'center', indent: cIdx === 8 ? 1 : 0 };
+                            c.alignment = { vertical: 'middle', horizontal: cIdx === 9 ? 'left' : 'center', indent: cIdx === 9 ? 1 : 0 };
                             if (cIdx === 0) aplicarBadgeEstado(c, nivel);
-                            if ([5, 6].includes(cIdx) && typeof v === 'number') c.numFmt = '0.0';
-                            if (cIdx === 7 && typeof v === 'number') c.numFmt = '0';
+                            if ([5, 6, 7].includes(cIdx) && typeof v === 'number') c.numFmt = '0.0';
+                            if (cIdx === 8 && typeof v === 'number') c.numFmt = '0';
                         });
                     });
-                    wsAlert.autoFilter = { from: 'A4', to: `I${4 + incidencias.length}` };
+                    wsAlert.autoFilter = { from: 'A4', to: `J${4 + incidencias.length}` };
                 }
 
                 wsAlert.columns = [
                     { width: 16 }, { width: 13 }, { width: 9 }, { width: 11 }, { width: 13 },
-                    { width: 18 }, { width: 18 }, { width: 14 }, { width: 42 }
+                    { width: 16 }, { width: 18 }, { width: 18 }, { width: 14 }, { width: 42 }
                 ];
 
                 const buffer = await wb.xlsx.writeBuffer();

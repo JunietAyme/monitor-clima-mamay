@@ -57,6 +57,8 @@ def _git_exe():
 
 
 def sincronizar_github_pages():
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        return
     if not os.path.isdir(os.path.join(CARPETA_BASE, ".git")) or not os.path.isfile(ARCHIVO_MANIFEST):
         return
     git_cmd = _git_exe()

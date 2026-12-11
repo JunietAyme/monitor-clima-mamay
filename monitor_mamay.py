@@ -308,9 +308,9 @@ def enviar_telegram(mensaje_html, url_boton=None, texto_boton="Abrir Dashboard e
         "reply_markup": TECLADO_PERMANENTE,
     }
 
-    if link.startswith("http"):
+    if url_boton and str(url_boton).startswith("http"):
         payload["reply_markup"] = {
-            "inline_keyboard": [[{"text": texto_boton, "url": link}]]
+            "inline_keyboard": [[{"text": texto_boton, "url": url_boton}]]
         }
 
     for intento in range(1, 4):
@@ -883,8 +883,9 @@ def evaluar_salud_sensores(estado, galpones):
         if num not in galpones:
             reg_t["ausencias"] = reg_t.get("ausencias", 0) + 1
             if reg_t["ausencias"] >= CICLOS_DESCONEXION_ALERTA and not reg_t.get("alerta_desconexion"):
+                mins_ciclo = 60 if "--una-vez" in sys.argv else max(1, INTERVALO_SEGUNDOS // 60)
                 avisos_tecnicos.append(
-                    f"🔌 <b>Pérdida de enlace BFN:</b> Galpón {num:02d} ({zona}) dejó de reportar datos hace {reg_t['ausencias'] * 5} min."
+                    f"🔌 <b>Pérdida de enlace BFN:</b> Galpón {num:02d} ({zona}) dejó de reportar datos hace {reg_t['ausencias'] * mins_ciclo} min."
                 )
                 reg_t["alerta_desconexion"] = True
         else:
@@ -990,6 +991,12 @@ def procesar_ciclo(forzar_reporte=False):
                     or (exp_act is not None and exp_act > (SENS_PREV_LIMITE - 0.4))
                 )
             )
+
+            if en_histeresis and nivel_act == "NORMAL":
+                previo["ultima_temp"] = t_act
+                previo["ultima_hum"] = h_act
+                estado["galpones"][clave_g] = previo
+                continue
 
             if nivel_act == "NORMAL" and not en_histeresis:
                 if previo.get("nivel") in ("PREVENTIVO", "CRITICO"):

@@ -1,8 +1,11 @@
 ﻿let horaModalActual = null;
         let fechaModalActual = null;
 
-        function abrirModalGalpon(galpon, horaObjetivo = null, fechaObjetivo = null) {
+        async function abrirModalGalpon(galpon, horaObjetivo = null, fechaObjetivo = null) {
             if (!galponesEnLinea.has(galpon) && !galponesConDatos.has(galpon)) return;
+            if (fechaObjetivo && typeof asegurarMesesDisponibles === 'function') {
+                await asegurarMesesDisponibles([fechaObjetivo.slice(0, 7)]);
+            }
             galponModalActual = galpon;
             horaModalActual = horaObjetivo;
             fechaModalActual = fechaObjetivo;
