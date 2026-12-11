@@ -1,24 +1,31 @@
-# Monitor Climático Automatizado — Granja Avícola Mamay
+# Monitor Clima & Produccion - Inversiones Mamay E.I.R.L.
 
-Sistema integral de telemetría climática, alerta temprana y analítica histórica para 18 galpones avícolas divididos en dos zonas operativas (**Zona Arias: G01–G09** y **Zona Castillo: G10–G18**).
+Plataforma serverless de telemetria ambiental 24/7, alertas tempranas por Telegram y analitica zootecnica para **18 galpones avicolas** (Zonas Arias G01-G09 y Castillo G10-G18) en Lurin, Lima.
+
+## Problema Operativo y Solucion
+
+En produccion avicola de postura, las desviaciones termicas y de humedad relativa impactan directamente en el consumo de agua, el peso del huevo y la mortalidad. Este sistema automatiza la extraccion horaria desde **BigFarmNet Fusion**, evalua riesgo termico con histeresis, envia alertas por Telegram y publica un dashboard web interactivo con exportacion a Excel a **costo cero de infraestructura**.
 
 ## Arquitectura del Sistema
 
-1. **Extracción Automatizada (`monitor_mamay.py` + GitHub Actions):**
-   - Ejecución horaria automatizada en la nube (`0 * * * *` con `--una-vez`) y soporte para ejecución continua local con bloqueo de instancia única (`monitor.lock`).
-   - Automatización con **Playwright** sobre sesión en *BigFarmNet Fusion Survey* (`Temperatura Interior`, `Temperatura Exterior`, `Humedad Relativa` y `Sensación Térmica`).
-2. **Motor de Alertas de 3 Niveles y Resiliencia Técnica:**
-   - **Preventivo:** `Temp > 23.0 °C` | `Humedad > 72 %` | `Sensación Térmica > 25.5 °C`.
-   - **Crítico:** `Temp >= 26.0 °C` | `Humedad > 80 %` | `Sensación Térmica >= 28.0 °C` (con recordatorio persistente y notificación de normalización).
-   - **Auditoría de Hardware:** Detección de pérdida de enlace con BigFarmNet y sensores congelados sin variación sostenida.
-3. **Bot Interactivo en Telegram:**
-   - Panel de consulta bajo demanda (`Estado General`, `Solo Alertas`, `Zona Arias`, `Zona Castillo`) respondido desde caché local y comandos técnicos.
-4. **Reportes Ejecutivos y Dashboard Web (`generar_excel_clima.py` + `index.html`):**
-   - Consolidación histórica deduplicada con lecturas en vivo.
-   - Dashboard web en **GitHub Pages** con filtros por zona, mes, día y semana operativa, cruce clima × producción y exportación a Excel multi-hoja mediante **ExcelJS**.
+1. **Extraccion y Alertas (GitHub Actions + Python + Playwright):** Ejecuta `monitor_mamay.py --una-vez` cada hora, verifica la vigencia de las cookies de sesion (alertando 36 horas antes de su vencimiento), evalua umbrales con histeresis desde `data/config_granja.json` y envia notificaciones a Telegram.
+2. **Particionamiento Historico:** Genera `data/reciente.js` (ultimos 14 dias), particiones mensuales bajo demanda en `data/historico/YYYY-MM.js` y el indice `data/manifest.js`.
+3. **Despliegue Aislado (`main` vs. `gh-pages`):** El codigo fuente y las pruebas residen en `main`, mientras que el workflow sincroniza el estado previo y publica la telemetria y el frontend en la rama `gh-pages`.
+4. **Dashboard Web (HTML5, Chart.js, ExcelJS, Tailwind CSS):** Monitoreo en tiempo real, bandas min/max, mapa de calor horario, cruce semanal Clima x Produccion (Sab-Vie) y reporte Excel multi-hoja.
 
-## Configuración Local
+## Estructura del Proyecto
 
-1. Copiar `config_secreta.example.json` como `config_secreta.json` y completar `telegram_token`, `telegram_chat_id` y `correo_bfn`.
-2. Ejecutar `guardar_sesion.py` o `renovar_sesion.ps1` para autenticar o exportar la sesión de BigFarmNet.
-3. Ejecutar `python monitor_mamay.py --una-vez` para una prueba puntual o `pythonw.exe monitor_mamay.py` para ejecución continua.
+- `.github/workflows/monitor_horario.yml`: Pipeline CI/CD horario con pruebas y despliegue a `gh-pages`.
+- `data/config_granja.json`: Fuente unica de verdad para umbrales termicos/humedad y zonas.
+- `monitor_mamay.py`: Motor de scraping, histeresis, salud de sensores y alertas Telegram.
+- `generar_excel_clima.py`: Reconstruccion de historial particionado e integridad de datos.
+- `js/`: Modulos del dashboard (`utils.js`, `data-loader.js`, `app.js`, `charts.js`, `modal.js`, `produccion.js`, `export-excel.js`).
+- `tests/test_clima.py`: Suite de 14 pruebas unitarias y validacion sintactica JS.
+
+## Ejecucion Local
+
+```bash
+pip install -r requirements.txt
+playwright install chromium
+python -m unittest discover -s tests -v
+python monitor_mamay.py --una-vez
