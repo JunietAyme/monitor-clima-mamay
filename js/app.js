@@ -153,7 +153,7 @@ function recargarDatosEnVivo() {
 
         async function cargarConfigGranja() {
             try {
-                const resp = await fetch(`data/config_granja.json?v=${Date.now()}`, { cache: 'no-store' });
+                const resp = await fetch(`${window.MAMAY_DATA_BASE || (window.location.protocol === 'file:' ? 'https://junietayme.github.io/monitor-clima-mamay/' : '')}data/config_granja.json?v=${Date.now()}`, { cache: 'no-store' });
                 if (!resp.ok) return;
                 const cfg = await resp.json();
                 const d = cfg?.umbrales?.dashboard;
@@ -324,7 +324,7 @@ function recargarDatosEnVivo() {
             const seleccionadosConectados = CATALOGO_GALPONES.filter(g => galponesActivos.has(g) && galponesConDatos.has(g));
 
             const objSem = semFiltro !== 'todas'
-                ? PRODUCCION_DATA.semanas.find(s => String(s.numSem) === semFiltro)
+                ? PRODUCCION_DATA.semanas.find(s => s.claveSem === semFiltro)
                 : null;
 
             return registros.filter(r => {
@@ -358,12 +358,12 @@ function recargarDatosEnVivo() {
             const filtrados = obtenerRegistrosClimaFiltrados(false);
 
             const objSem = semFiltro !== 'todas'
-                ? PRODUCCION_DATA.semanas.find(s => String(s.numSem) === semFiltro)
+                ? PRODUCCION_DATA.semanas.find(s => s.claveSem === semFiltro)
                 : null;
 
             const etiquetaPeriodo = diaFiltro !== 'todos'
                 ? `Jornada ${formatearFechaCorta(diaFiltro)}`
-                : (objSem ? `${objSem.etiqueta} (${objSem.textoRango})` : (mesFiltro !== 'todos' ? `Mes ${mesFiltro}` : 'Todo el historial'));
+                : (objSem ? `${formatearEtiquetaSemana(objSem)} (${objSem.textoRango})` : (mesFiltro !== 'todos' ? `Mes ${mesFiltro}` : 'Todo el historial'));
 
             document.getElementById('subtitulo-grid-galpones').textContent =
                 `${etiquetaPeriodo} · Toca un galpón activo para ver su perfil completo`;

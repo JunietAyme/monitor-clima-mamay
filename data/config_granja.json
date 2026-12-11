@@ -24,6 +24,8 @@
       "sensacion_crit": 28.0,
       "hum_prev": 72.0,
       "hum_crit": 80.0
-    }
-  }
+    },
+    "_nota_diseno": "backend evalua temperatura interior (23.0/26.0 C), sensacion (25.5/28.0 C) y humedad (72/80%) para alertas preventivas tempranas en Telegram; dashboard visualiza sensacion termica (26.5/28.0 C) y humedad (72/80%) en graficas e indicadores."
+  },
+  "min_galpones_validos": 15
 }

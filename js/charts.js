@@ -368,15 +368,18 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
         function obtenerRegistrosCruceFiltrados() {
             const semFiltro = document.getElementById('filtro-semana').value;
             const seleccionadosTodos = CATALOGO_GALPONES.filter(g => galponesActivos.has(g));
+            const multiAnio = tieneMultiplesAniosProduccion();
             const semanasElegidas = semFiltro === 'todas'
                 ? PRODUCCION_DATA.semanas
-                : PRODUCCION_DATA.semanas.filter(s => String(s.numSem) === semFiltro);
+                : PRODUCCION_DATA.semanas.filter(s => s.claveSem === semFiltro);
 
             const filas = [];
             semanasElegidas.forEach(sem => {
+                const claveObjetivo = obtenerClaveSem(sem);
+                const etqSem = formatearEtiquetaSemana(sem, multiAnio);
                 seleccionadosTodos.forEach(g => {
                     const num = obtenerNumGalpon(g);
-                    const prod = PRODUCCION_DATA.consolidado.find(p => p.numSem === sem.numSem && p.numGalpon === num);
+                    const prod = PRODUCCION_DATA.consolidado.find(p => obtenerClaveSem(p) === claveObjetivo && p.numGalpon === num);
                     const regsClima = (window.REGISTROS_GLOBALES || []).filter(r =>
                         r.galpon === g && r.fecha >= sem.inicio && r.fecha <= sem.fin
                     );
@@ -410,8 +413,10 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
 
                     filas.push({
+                        anio: sem.anio,
                         numSem: sem.numSem,
-                        etiquetaSem: sem.etiqueta,
+                        claveSem: claveObjetivo,
+                        etiquetaSem: etqSem,
                         textoRango: sem.textoRango,
                         numGalpon: num,
                         galpon: g,
@@ -466,11 +471,13 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
             const filas = obtenerRegistrosCruceFiltrados();
             const semFiltro = document.getElementById('filtro-semana').value;
 
-            const ultimaSemNum = semFiltro === 'todas'
-                ? PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1].numSem
-                : parseInt(semFiltro, 10);
+            const multiAnio = tieneMultiplesAniosProduccion();
+            const ultimaSemObj = semFiltro === 'todas'
+                ? PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1]
+                : (PRODUCCION_DATA.semanas.find(s => s.claveSem === semFiltro) || PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1]);
+            const ultimaClaveSem = obtenerClaveSem(ultimaSemObj);
 
-            const filasUltimaSem = filas.filter(f => f.numSem === ultimaSemNum);
+            const filasUltimaSem = filas.filter(f => f.claveSem === ultimaClaveSem);
             const activasProd = filasUltimaSem.filter(f => f.avesActual > 0);
 
             const totalAves = activasProd.reduce((acc, f) => acc + f.avesActual, 0);
@@ -496,7 +503,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
             const mortPct = totalAves > 0 ? (totalMuertos / (totalAves + totalMuertos)) * 100 : null;
 
             document.getElementById('cruce-tag-lotes').textContent =
-                `${activasProd.length} galpones en producción (${PRODUCCION_DATA.semanas.find(s => s.numSem === ultimaSemNum)?.etiqueta || ''})`;
+                `${activasProd.length} galpones en producción (${formatearEtiquetaSemana(ultimaSemObj, multiAnio)})`;
             document.getElementById('prod-kpi-aves').textContent = totalAves.toLocaleString('es-PE');
             const sinAvesTxt = filasUltimaSem.filter(f => f.avesActual <= 0).map(f => f.galpon.replace('Galpón ', 'G') + ' (' + f.etiquetaEstado.toLowerCase() + ')').join(' · ');
             document.getElementById('prod-kpi-aves-sub').textContent = sinAvesTxt || 'Todos los galpones filtrados activos';
@@ -771,12 +778,14 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
             document.getElementById('desc-cruce-g2').textContent = 'Comportamiento térmico frente a volumen diario de producción';
 
             const sems = PRODUCCION_DATA.semanas;
-            const labelsSem = sems.map(s => `${s.etiqueta} (${formatearFechaDiaMes(s.inicio)}–${formatearFechaDiaMes(s.fin)})`);
+            const multiAnio = tieneMultiplesAniosProduccion(sems);
+            const labelsSem = sems.map(s => `${formatearEtiquetaSemana(s, multiAnio)} (${formatearFechaDiaMes(s.inicio)}–${formatearFechaDiaMes(s.fin)})`);
 
             const seriePostReal = [], seriePostStd = [], serieTempSem = [], serieJavasSem = [], serieHrsCritSem = [];
 
             sems.forEach(s => {
-                const sub = filasTodasSemanas.filter(f => f.numSem === s.numSem && f.avesActual > 0);
+                const claveS = obtenerClaveSem(s);
+                const sub = filasTodasSemanas.filter(f => f.claveSem === claveS && f.avesActual > 0);
                 let sPR = 0, sPS = 0, w = 0, jTot = 0;
                 sub.forEach(f => {
                     if (f.postSem !== null) { sPR += f.postSem * f.avesActual; w += f.avesActual; }
@@ -787,7 +796,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 seriePostStd.push(w > 0 ? Number((sPS / w).toFixed(2)) : null);
                 serieJavasSem.push(jTot > 0 ? Math.round(jTot) : null);
 
-                const subClima = filasTodasSemanas.filter(f => f.numSem === s.numSem && f.tempProm !== null);
+                const subClima = filasTodasSemanas.filter(f => f.claveSem === claveS && f.tempProm !== null);
                 serieTempSem.push(subClima.length
                     ? Number((subClima.reduce((a, b) => a + b.tempProm, 0) / subClima.length).toFixed(1))
                     : null);
