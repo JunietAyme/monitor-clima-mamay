@@ -36,23 +36,34 @@ function cargarScriptChunk(ruta, claveChunk) {
             );
         }
 
+        let CARGAS_HISTORICO_ACTIVAS = 0;
+        let TXT_LBL_ORIGINAL = '';
+
         async function asegurarMesesDisponibles(mesesRequeridos) {
             const disponibles = window.MAMAY_MANIFEST?.meses || [];
             const pendientes = mesesRequeridos.filter(m => disponibles.includes(m) && !CHUNKS_CARGADOS.has(m));
             if (!pendientes.length) return;
 
             const lbl = document.getElementById('lbl-actualizado');
-            const txtPrev = lbl ? lbl.innerText : '';
-            if (lbl) lbl.innerText = 'Cargando histórico...';
+            if (CARGAS_HISTORICO_ACTIVAS === 0 && lbl) {
+                TXT_LBL_ORIGINAL = lbl.innerText;
+                lbl.innerText = 'Cargando histórico...';
+            }
+            CARGAS_HISTORICO_ACTIVAS++;
 
-            await Promise.all(pendientes.map(async (mes) => {
-                await cargarScriptChunk(`${(window.location.protocol === 'file:' ? 'https://junietayme.github.io/monitor-clima-mamay/data' : 'data')}/historico/${mes}.js`, mes);
-                if (window.MAMAY_CHUNKS[mes]) {
-                    fusionarRegistrosSinDuplicados(window.MAMAY_CHUNKS[mes]);
+            try {
+                await Promise.all(pendientes.map(async (mes) => {
+                    await cargarScriptChunk(`${(window.location.protocol === 'file:' ? 'https://junietayme.github.io/monitor-clima-mamay/data' : 'data')}/historico/${mes}.js`, mes);
+                    if (window.MAMAY_CHUNKS[mes]) {
+                        fusionarRegistrosSinDuplicados(window.MAMAY_CHUNKS[mes]);
+                    }
+                }));
+            } finally {
+                CARGAS_HISTORICO_ACTIVAS = Math.max(0, CARGAS_HISTORICO_ACTIVAS - 1);
+                if (CARGAS_HISTORICO_ACTIVAS === 0 && lbl) {
+                    lbl.innerText = TXT_LBL_ORIGINAL;
                 }
-            }));
-
-            if (lbl) lbl.innerText = txtPrev;
+            }
         }
 
         // --- PARSER DE EXCEL DE PRODUCCIÓN (corregido.xlsx con SEM 45, 46, 47, 48...) ---

@@ -13,7 +13,7 @@ import logging
 import threading
 import subprocess
 from logging.handlers import RotatingFileHandler
-from datetime import datetime, timezone, date, timedelta, timezone
+from datetime import datetime, timezone, date, timedelta
 TZ_LIMA = timezone(timedelta(hours=-5))
 def ahora_lima():
     return datetime.now(TZ_LIMA).replace(tzinfo=None)
@@ -86,12 +86,12 @@ def _cargar_config_granja() -> dict:
 _CFG_GRANJA = _cargar_config_granja()
 _UMB_BE = _CFG_GRANJA.get("umbrales", {}).get("backend", {})
 
-TEMP_PREV_LIMITE = 23.0
-TEMP_CRIT_LIMITE = 26.0
-HUM_PREV_LIMITE = 72.0
-HUM_CRIT_LIMITE = 80.0
-SENS_PREV_LIMITE = 25.5
-SENS_CRIT_LIMITE = 28.0
+TEMP_PREV_LIMITE = float(_UMB_BE.get("temp_interior_prev", 23.0))
+TEMP_CRIT_LIMITE = float(_UMB_BE.get("temp_interior_crit", 26.0))
+HUM_PREV_LIMITE = float(_UMB_BE.get("hum_prev", 72.0))
+HUM_CRIT_LIMITE = float(_UMB_BE.get("hum_crit", 80.0))
+SENS_PREV_LIMITE = float(_UMB_BE.get("sensacion_prev", 25.5))
+SENS_CRIT_LIMITE = float(_UMB_BE.get("sensacion_crit", 28.0))
 
 # Escalamiento y recordatorios climáticos
 DELTA_TEMP_ESCALAMIENTO = 0.5
@@ -430,7 +430,7 @@ def ejecutar_actualizacion_remota(chat_id):
 
     enviar_telegram(
         f"✅ <b>Código actualizado en producción</b>\n"
-        f"? <b>Commit:</b> {html.escape(info_commit)}\n"
+        f"📌 <b>Commit:</b> {html.escape(info_commit)}\n"
         f"🔄 Reiniciando servicio en segundo plano...",
         chat_destino=chat_id,
     )
@@ -482,7 +482,7 @@ def responder_consulta_bajo_demanda(comando_texto, chat_id):
         )
     elif "castillo" in cmd:
         lista = [g for g in todos if g["num"] in GALPONES_CASTILLO]
-        cuerpo = formatear_resumen_compacto("ZONA CASTILLO (Galpones 10–17)", lista)
+        cuerpo = formatear_resumen_compacto("ZONA CASTILLO (Galpones 10–18)", lista)
         enviar_telegram(
             f"<b>CONSULTA EN VIVO — ZONA CASTILLO</b>\n"
             f"🕒 Lectura: <b>{fecha_hora}</b> ({etiqueta_antig})\n"
@@ -509,7 +509,7 @@ def responder_consulta_bajo_demanda(comando_texto, chat_id):
             )
     else:
         sec_arias = formatear_resumen_compacto("ZONA ARIAS (01–09)", [g for g in todos if g["num"] in GALPONES_ARIAS])
-        sec_castillo = formatear_resumen_compacto("ZONA CASTILLO (10–17)", [g for g in todos if g["num"] in GALPONES_CASTILLO])
+        sec_castillo = formatear_resumen_compacto("ZONA CASTILLO (10–18)", [g for g in todos if g["num"] in GALPONES_CASTILLO])
         enviar_telegram(
             f"<b>ESTADO GENERAL — GRANJA MAMAY</b>\n"
             f"🕒 Lectura: <b>{fecha_hora}</b> ({etiqueta_antig})\n\n"
@@ -681,7 +681,7 @@ def verificar_caducidad_sesion(estado: dict, horas_aviso: int = 36) -> bool:
 
     vence_lima = datetime.fromtimestamp(exp_ts, tz=timezone.utc).astimezone(TZ_LIMA)
     msg = (
-        f"? <b>Sesi?n BigFarmNet pr?xima a vencer</b>\n"
+        f"⚠️ <b>Sesión BigFarmNet próxima a vencer</b>\n"
         f"La cookie <code>{nombre_cookie}</code> caduca en <b>{horas_restantes:.1f} h</b> "
         f"({vence_lima.strftime('%d/%m %H:%M')} hora Lima).\n\n"
         f"Ejecuta <code>renovar_sesion.ps1</code> en tu PC y actualiza el secret "

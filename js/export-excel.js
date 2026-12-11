@@ -1,4 +1,4 @@
-﻿async function exportarExcelDashboard() {
+async function exportarExcelDashboard() {
             if (typeof ExcelJS === 'undefined') {
                 alert('El motor de Excel aún está cargando. Intenta nuevamente en 2 segundos.');
                 return;
@@ -548,7 +548,7 @@
                 if (!incidencias.length) {
                     wsAlert.mergeCells(5, 1, 5, 10);
                     const cOk = wsAlert.getCell(5, 1);
-                    cOk.value = 'Sin incidencias climáticas en el período seleccionado (< 26.5°C y ≤ 72%).';
+                    cOk.value = `Sin incidencias climáticas en el período seleccionado (< ${UMBRAL_TEMP_PREV}°C y ≤ ${UMBRAL_HUM_PREV}%).`;
                     cOk.font = { name: 'Calibri', size: 10.5, italic: true, color: { argb: C_GREEN_TXT } };
                     cOk.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: C_GREEN_BG } };
                     cOk.alignment = { vertical: 'middle', horizontal: 'center' };
@@ -560,10 +560,10 @@
                         const sVal = sensTemp(r);
                         const nivel = nivelPorSensacion(sVal);
                         const motivos = [];
-                        if (sVal !== null && sVal >= UMBRAL_TEMP_CRIT) motivos.push(`Sens. crítica (${sVal.toFixed(1)}°C ≥ 28.0°C)`);
-                        else if (sVal !== null && sVal >= UMBRAL_TEMP_PREV) motivos.push(`Sens. preventiva (${sVal.toFixed(1)}°C ≥ 26.5°C)`);
-                        if (r.hum !== null && r.hum > UMBRAL_HUM_CRIT) motivos.push(`Humedad crítica (${r.hum}% > 80%)`);
-                        else if (r.hum !== null && r.hum > UMBRAL_HUM_PREV) motivos.push(`Humedad preventiva (${r.hum}% > 72%)`);
+                        if (sVal !== null && sVal >= UMBRAL_TEMP_CRIT) motivos.push(`Sens. crítica (${sVal.toFixed(1)}°C ≥ ${UMBRAL_TEMP_CRIT.toFixed(1)}°C)`);
+                        else if (sVal !== null && sVal >= UMBRAL_TEMP_PREV) motivos.push(`Sens. preventiva (${sVal.toFixed(1)}°C ≥ ${UMBRAL_TEMP_PREV.toFixed(1)}°C)`);
+                        if (r.hum !== null && r.hum > UMBRAL_HUM_CRIT) motivos.push(`Humedad crítica (${r.hum}% > ${UMBRAL_HUM_CRIT}%)`);
+                        else if (r.hum !== null && r.hum > UMBRAL_HUM_PREV) motivos.push(`Humedad preventiva (${r.hum}% > ${UMBRAL_HUM_PREV}%)`);
 
                         ['', r.fecha, r.hora.slice(0, 5), r.encargado, r.galpon, sVal, r.temp, r.ext, r.hum, motivos.join(' · ')].forEach((v, cIdx) => {
                             const c = row.getCell(cIdx + 1);

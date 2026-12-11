@@ -54,7 +54,7 @@ function numVal(v) {
 
                     const ultimaFechaClima = (window.REGISTROS_GLOBALES && window.REGISTROS_GLOBALES.length)
                         ? window.REGISTROS_GLOBALES[window.REGISTROS_GLOBALES.length - 1].fecha
-                        : new Date().toISOString().slice(0, 10);
+                        : new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
                     const anioRef = parseInt(ultimaFechaClima.slice(0, 4), 10) || new Date().getFullYear();
                     const semRef = calcularNumSemanaOperativa(ultimaFechaClima, anioRef);
 
@@ -306,7 +306,7 @@ function numVal(v) {
                 if (!maxFecha || r.fecha > maxFecha) maxFecha = r.fecha;
             });
 
-            const hoyIso = new Date().toISOString().slice(0, 10);
+            const hoyIso = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
             if (!maxFecha || hoyIso > maxFecha) maxFecha = hoyIso;
             const anioRef = parseInt(maxFecha.slice(0, 4), 10) || 2026;
 

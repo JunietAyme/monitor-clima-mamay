@@ -30,7 +30,7 @@ jobs:
 
       - name: Instalar dependencias y Chromium
         run: |
-          pip install playwright requests openpyxl
+          pip install -r requirements.txt
           playwright install chromium
 
       - name: Ejecutar extraccion horaria BigFarmNet (con reintentos)
@@ -82,7 +82,7 @@ jobs:
           assert a >= int(p * 0.85), f"Perdida critica de historial ({a} < {p})"
           EOF
 
-      - name: Guardar cambios en GitHub Pages (con reintento ante conflictos)
+      - name: Guardar cambios en main y desplegar gh-pages
         env:
           TZ: America/Lima
         run: |
@@ -96,6 +96,27 @@ jobs:
               echo "Reintentando push ($i/3)..."
               sleep 5
             done
+          fi
+
+          # Sincronizar frontend y telemetria hacia gh-pages
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git fetch origin gh-pages
+            git worktree add .tmp_gh_pages origin/gh-pages
+            cp index.html .tmp_gh_pages/
+            rm -rf .tmp_gh_pages/css .tmp_gh_pages/js .tmp_gh_pages/data
+            cp -r css js data .tmp_gh_pages/
+            cp estado_alerta.json ultima_lectura.json .tmp_gh_pages/ 2>/dev/null || true
+            (
+              cd .tmp_gh_pages
+              git config user.name "Monitor Mamay Bot"
+              git config user.email "bot@inversionesmamay.local"
+              git add -A
+              if ! git diff --staged --quiet; then
+                git commit -m "Deploy GitHub Pages $(date '+%Y-%m-%d %H:%M')"
+                git push origin HEAD:gh-pages
+              fi
+            )
+            git worktree remove --force .tmp_gh_pages
           fi
 
       - name: Notificar fallo critico a Telegram

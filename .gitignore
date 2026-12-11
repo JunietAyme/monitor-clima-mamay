@@ -1,4 +1,4 @@
-﻿# Archivos secretos y locales
+# Archivos secretos y locales
 config_secreta.json
 sesion_bfn.json
 *.xlsx
@@ -19,3 +19,5 @@ Thumbs.db
 # Carpetas locales de sesión y respaldos
 backups/
 perfil_bfn/
+.tmp_gh_pages/
+.tmp_gh_pages_prod/
