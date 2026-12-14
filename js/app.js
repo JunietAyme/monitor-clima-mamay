@@ -405,7 +405,7 @@ function recargarDatosEnVivo() {
 
             const etiquetaPeriodo = diaFiltro !== 'todos'
                 ? `Jornada ${formatearFechaCorta(diaFiltro)}`
-                : (objSem ? `${formatearEtiquetaSemana(objSem)} (${objSem.textoRango})` : (mesFiltro !== 'todos' ? `Mes ${mesFiltro}` : 'Todo el historial'));
+                : (objSem ? formatearEtiquetaSemana(objSem, true) : (mesFiltro !== 'todos' ? `Mes ${mesFiltro}` : 'Todo el historial'));
 
             document.getElementById('subtitulo-grid-galpones').textContent =
                 `${etiquetaPeriodo} · Toca un galpón activo para ver su perfil completo`;

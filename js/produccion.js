@@ -776,10 +776,10 @@ function numVal(v) {
             if (val === 'todas') {
                 const s0 = PRODUCCION_DATA.semanas[0];
                 const sN = PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1];
-                lbl.textContent = `${formatearEtiquetaSemana(s0, multiAnio)} a ${formatearEtiquetaSemana(sN, multiAnio)} (${formatearFechaDiaMes(s0.inicio)} \u2013 ${formatearFechaDiaMes(sN.fin)})`;
+                lbl.textContent = `${formatearEtiquetaSemana(s0, true)} a ${formatearEtiquetaSemana(sN, true)}`;
             } else {
                 const found = PRODUCCION_DATA.semanas.find(s => s.claveSem === val);
-                lbl.textContent = found ? `${formatearEtiquetaSemana(found, multiAnio)} (${found.textoRango})` : 'Semana operativa';
+                lbl.textContent = found ? formatearEtiquetaSemana(found, true) : 'Semana operativa';
             }
         }
 
