@@ -618,6 +618,107 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
             renderizarGraficosCruce(filas, filasUltimaSem);
         }
 
+        function renderizarComparacionSemanasProduccion() {
+            const lista = document.getElementById('comparador-semanas-checkboxes');
+            const resumen = document.getElementById('comparador-semanas-resumen');
+            const cuerpo = document.getElementById('comparador-semanas-cuerpo');
+            if (!lista || !resumen || !cuerpo) return;
+
+            const semanas = [...(PRODUCCION_DATA?.semanas || [])]
+                .sort((a, b) => obtenerClaveSem(a).localeCompare(obtenerClaveSem(b)));
+            const controles = [...lista.querySelectorAll('input[data-compara-semana]')];
+            const yaInicializado = controles.length > 0;
+            const previas = new Set(controles.filter(el => el.checked).map(el => el.value));
+            const seleccion = yaInicializado
+                ? previas
+                : new Set(semanas.slice(-2).map(s => obtenerClaveSem(s)));
+
+            lista.innerHTML = '';
+            semanas.forEach(sem => {
+                const clave = obtenerClaveSem(sem);
+                const etiqueta = document.createElement('label');
+                etiqueta.className = 'flex items-center gap-2 rounded-xl border border-black/[0.08] dark:border-white/[0.1] px-3 py-2 text-xs cursor-pointer hover:bg-black/[0.03] dark:hover:bg-white/[0.04]';
+                const check = document.createElement('input');
+                check.type = 'checkbox';
+                check.value = clave;
+                check.dataset.comparaSemana = '1';
+                check.checked = seleccion.has(clave);
+                check.addEventListener('change', renderizarComparacionSemanasProduccion);
+                const texto = document.createElement('span');
+                texto.textContent = formatearEtiquetaSemana(sem, true);
+                etiqueta.append(check, texto);
+                lista.appendChild(etiqueta);
+            });
+
+            const claves = new Set([...lista.querySelectorAll('input[data-compara-semana]:checked')].map(el => el.value));
+            const elegidas = semanas.filter(sem => claves.has(obtenerClaveSem(sem)));
+            if (elegidas.length < 2) {
+                resumen.textContent = semanas.length
+                    ? 'Marca al menos dos semanas para ver sus diferencias.'
+                    : 'Carga un Excel de producci?n para comparar semanas.';
+                cuerpo.innerHTML = '<tr><td colspan="10" class="py-4 text-center text-apple-grayText">Selecciona al menos dos semanas.</td></tr>';
+                return;
+            }
+
+            const lotes = PRODUCCION_DATA?.detalleLotes || [];
+            const galpones = new Set(CATALOGO_GALPONES
+                .filter(g => galponesActivos.has(g))
+                .map(g => Number(obtenerNumGalpon(g))));
+            const promedio = (sem, campo) => {
+                const valores = lotes
+                    .filter(l => obtenerClaveSem(l) === obtenerClaveSem(sem)
+                        && galpones.has(Number(l.numGalpon))
+                        && Number(l.avesActual) > 0
+                        && l[campo] !== null && l[campo] !== undefined
+                        && Number.isFinite(Number(l[campo])))
+                    .map(l => Number(l[campo]));
+                return valores.length ? valores.reduce((a, b) => a + b, 0) / valores.length : null;
+            };
+            const gap = (real, std) => real === null || std === null ? null : real - std;
+            const fmt = (v, d = 1) => v === null
+                ? '?'
+                : new Intl.NumberFormat('es-PE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+
+            const datos = elegidas.map(sem => ({
+                sem,
+                posturaReal: promedio(sem, 'postSem'),
+                posturaStd: promedio(sem, 'postStd'),
+                huevosReal: promedio(sem, 'huevosAveReal'),
+                huevosStd: promedio(sem, 'huevosAveStd'),
+                masaReal: promedio(sem, 'masaHuevoReal'),
+                masaStd: promedio(sem, 'masaHuevoStd')
+            }));
+
+            const primera = datos[0], ultima = datos[datos.length - 1];
+            const delta = (campo, decimales, unidad) => {
+                const a = primera[campo], b = ultima[campo];
+                if (a === null || b === null) return 'sin datos suficientes';
+                const d = b - a;
+                return `${d > 0 ? '+' : ''}${fmt(d, decimales)}${unidad ? ' ' + unidad : ''}`;
+            };
+            resumen.textContent =
+                `Cambio de ${formatearEtiquetaSemana(primera.sem, true)} a ${formatearEtiquetaSemana(ultima.sem, true)}: ` +
+                `postura ${delta('posturaReal', 1, 'pp')} ? huevos/ave ${delta('huevosReal', 1, '')} ? masa ${delta('masaReal', 2, 'g')}.`;
+
+            cuerpo.innerHTML = datos.map(d => {
+                const difPostura = gap(d.posturaReal, d.posturaStd);
+                const difHuevos = gap(d.huevosReal, d.huevosStd);
+                const difMasa = gap(d.masaReal, d.masaStd);
+                return `<tr class="border-b border-black/[0.05] dark:border-white/[0.06]">
+                    <td class="py-2.5 px-2 font-semibold whitespace-nowrap">${formatearEtiquetaSemana(d.sem, true)}</td>
+                    <td class="py-2.5 px-2 text-right">${fmt(d.posturaReal)}%</td>
+                    <td class="py-2.5 px-2 text-right">${fmt(d.posturaStd)}%</td>
+                    <td class="py-2.5 px-2 text-right">${difPostura === null ? '?' : fmt(difPostura) + ' pp'}</td>
+                    <td class="py-2.5 px-2 text-right">${fmt(d.huevosReal)}</td>
+                    <td class="py-2.5 px-2 text-right">${fmt(d.huevosStd)}</td>
+                    <td class="py-2.5 px-2 text-right">${fmt(difHuevos)}</td>
+                    <td class="py-2.5 px-2 text-right">${fmt(d.masaReal, 2)}</td>
+                    <td class="py-2.5 px-2 text-right">${fmt(d.masaStd, 2)}</td>
+                    <td class="py-2.5 px-2 text-right">${difMasa === null ? '?' : fmt(difMasa, 2)}</td>
+                </tr>`;
+            }).join('');
+        }
+
         function renderizarGraficosProduccionExcel() {
             const canvasHuevos = document.getElementById('chartHuevosAve');
             const canvasMasa = document.getElementById('chartMasaHuevo');
@@ -681,6 +782,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     serie('Masa real (g)', promedios(masaReal), '#0A84FF', masaReal.map(x => x.length), false, 'bar')
                 ] }, options: opciones('Masa de huevo (g)', 2)
             });
+            renderizarComparacionSemanasProduccion();
         }
 
         function renderizarGraficosCruce(filasTodasSemanas, filasSemanaActual) {
