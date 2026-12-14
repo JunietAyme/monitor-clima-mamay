@@ -16,7 +16,13 @@ async function exportarExcelDashboard() {
             }
 
             try {
-                const hayProd = PRODUCCION_DATA.semanas.length > 0;
+                const lotesProd = Array.isArray(PRODUCCION_DATA.detalleLotes)
+                    ? PRODUCCION_DATA.detalleLotes
+                    : [];
+                const clavesSemanasConProd = new Set(
+                    lotesProd.map(d => obtenerClaveSem(d)).filter(Boolean)
+                );
+                const hayProd = clavesSemanasConProd.size > 0;
                 const semFiltro = document.getElementById('filtro-semana').value;
                 const mesFiltro = document.getElementById('filtro-mes').value;
                 const diaFiltro = document.getElementById('filtro-dia').value;
@@ -36,7 +42,24 @@ async function exportarExcelDashboard() {
 
                 const seleccionadosTodos = CATALOGO_GALPONES.filter(g => galponesActivos.has(g));
                 const seleccionadosConectados = seleccionadosTodos.filter(g => galponesConDatos.has(g));
-                const filtrados = obtenerRegistrosClimaFiltrados(hayProd && vistaPrincipalActual === 'cruce');
+                const registrosClimaBase = obtenerRegistrosClimaFiltrados(false);
+                const semanaClimaExport = semFiltro !== 'todas'
+                    ? PRODUCCION_DATA.semanas.find(s => obtenerClaveSem(s) === semFiltro)
+                    : null;
+                const filtrados = semanaClimaExport
+                    ? registrosClimaBase.filter(r =>
+                        r.fecha >= semanaClimaExport.inicio && r.fecha <= semanaClimaExport.fin
+                    )
+                    : registrosClimaBase;
+                const tieneMetricaClimatica = r => {
+                    const sens = sensTemp(r);
+                    const hum = r ? r.hum : null;
+                    return (sens !== null && sens !== undefined && Number.isFinite(Number(sens))) ||
+                        (hum !== null && hum !== undefined && Number.isFinite(Number(hum)));
+                };
+                const galponesConMetricas = new Set(
+                    filtrados.filter(tieneMetricaClimatica).map(r => r.galpon)
+                ).size;
 
                 if (!filtrados.length && !hayProd) {
                     alert('No hay registros en el filtro actual para exportar.');
@@ -108,8 +131,13 @@ async function exportarExcelDashboard() {
                         cell.value = nivel === 'limpieza' ? 'EN LIMPIEZA' : 'PREVENTIVO';
                         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: C_AMBER_BG } };
                         cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: C_AMBER_TXT } };
-                    } else if (nivel === 'sin_enlace' || nivel === 'sin_metricas' || nivel === 'venta' || nivel === 'sin_dato') {
-                        cell.value = nivel === 'venta' ? 'EN VENTA' : (nivel === 'sin_metricas' ? 'SIN MÉTRICAS' : (nivel === 'sin_dato' ? 'SIN DATOS' : 'SIN ENLACE BFN'));
+                    } else if (nivel === 'sin_enlace' || nivel === 'sin_metricas' || nivel === 'venta' || nivel === 'sin_dato' || nivel === 'sin_datos' || nivel === 'inactivo') {
+                        cell.value = nivel === 'venta' ? 'EN VENTA'
+                            : nivel === 'sin_datos' ? 'SIN REGISTRO PROD.'
+                            : nivel === 'inactivo' ? 'SIN AVES'
+                            : nivel === 'sin_metricas' ? 'SIN M\\u00c9TRICAS'
+                            : nivel === 'sin_dato' ? 'SIN DATOS'
+                            : 'SIN ENLACE BFN';
                         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: C_GRAY_BG } };
                         cell.font = { name: 'Calibri', size: 9, italic: true, color: { argb: C_GRAY_TXT } };
                     } else {
@@ -131,7 +159,9 @@ async function exportarExcelDashboard() {
                     ? `${formatearEtiquetaSemana(objSem, multiAnio)} (${objSem.textoRango})`
                     : (diaFiltro !== 'todos' ? `Jornada ${formatearFechaCorta(diaFiltro)}` : (mesFiltro !== 'todos' ? `Período ${mesFiltro}` : 'Período Seleccionado'));
 
-                const subInfo = `${etiquetaPeriodo} | Galpones elegidos: ${seleccionadosTodos.length} | Semana operativa Sáb–Vie | Generado: ${new Date().toLocaleString('es-PE')}`;
+                const fechaGeneracion = new Date();
+                const generadoEn = fechaGeneracion.toLocaleString('es-PE');
+                const subInfo = `${etiquetaPeriodo} | Galpones elegidos: ${seleccionadosTodos.length} | Con m\u00e9tricas: ${galponesConMetricas} | Semana operativa S\u00e1bado-Viernes | Generado: ${generadoEn}`;
 
                 const wsExec = wb.addWorksheet('Resumen Ejecutivo', { views: [{ showGridLines: true }] });
                 aplicarBanner(wsExec, 'RESUMEN EJECUTIVO — CLIMA Y PRODUCCIÓN', subInfo, 9);
@@ -143,9 +173,9 @@ async function exportarExcelDashboard() {
                 wsExec.getRow(4).height = 22;
 
                 estilizarHeaderTabla(wsExec, 5, [
-                    'Galpones con Sensor', 'Total Lecturas', 'Temp. Prom. (°C)', 'Temp. Mín. (°C)',
-                    'Temp. Máx. (°C)', 'Exterior Prom. (°C)', 'Humedad Prom. (%)',
-                    'Alertas Prev. (≥26.5°)', 'Alertas Crít. (≥28.0°)'
+                    'Galpones con m\u00e9tricas', 'Registros clim\u00e1ticos', 'Sensación térmica prom. (°C)', 'Sensación térmica mín. (°C)',
+                    'Sensación térmica máx. (°C)', 'Exterior Prom. (°C)', 'Humedad Prom. (%)',
+                    'Lecturas preventivas', 'Lecturas cr\u00edticas'
                 ], C_BLUE_DARK);
 
                 const tempsAll = filtrados.map(r => sensTemp(r)).filter(v => v !== null);
@@ -153,7 +183,7 @@ async function exportarExcelDashboard() {
                 const humsAll = filtrados.map(r => r.hum).filter(v => v !== null);
                 let cntCrit = 0, cntPrev = 0;
                 filtrados.forEach(r => {
-                    const nv = nivelPorSensacion(sensTemp(r));
+                    const nv = clasificarNivel(sensTemp(r), r.hum);
                     if (nv === 'critico') cntCrit++;
                     else if (nv === 'preventivo') cntPrev++;
                 });
@@ -161,7 +191,7 @@ async function exportarExcelDashboard() {
                 const rKpiClima = wsExec.getRow(6);
                 rKpiClima.height = 24;
                 [
-                    seleccionadosConectados.length,
+                    galponesConMetricas,
                     filtrados.length,
                     avg(tempsAll),
                     tempsAll.length ? Math.min(...tempsAll) : null,
@@ -180,15 +210,48 @@ async function exportarExcelDashboard() {
                     if (idx === 6 && typeof v === 'number') c.numFmt = '0"%"';
                 });
 
-                let filaActual = 8;
+                wsExec.mergeCells(8, 1, 8, 9);
+                const notaLectura = wsExec.getCell(8, 1);
+                notaLectura.value = filtrados.length
+                    ? `Resumen: ${filtrados.length} registros, con m\u00e9tricas en ${galponesConMetricas} galpones. Se clasificaron ${cntPrev} lecturas en nivel preventivo y ${cntCrit} en cr\u00edtico por sensaci\u00f3n t\u00e9rmica o humedad. Umbrales: sensaci\u00f3n t\u00e9rmica >${UMBRAL_TEMP_PREV} y >=${UMBRAL_TEMP_CRIT} \u00b0C; humedad >${UMBRAL_HUM_PREV}/${UMBRAL_HUM_CRIT}%. Son lecturas individuales, no eventos \u00fanicos.`
+                    : 'No hay registros climaticos para el periodo y los galpones seleccionados.';
+                notaLectura.font = { name: 'Calibri', size: 10, color: { argb: C_SLATE_DARK } };
+                notaLectura.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true, indent: 1 };
+                notaLectura.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: C_GRAY_BG } };
+                notaLectura.border = bordeFino;
+                wsExec.getRow(8).height = 42;
+
+                let filaActual = 10;
+
+                const semanasPeriodoProd = hayProd
+                    ? PRODUCCION_DATA.semanas.filter(sem => {
+                        if (!clavesSemanasConProd.has(obtenerClaveSem(sem))) return false;
+                        if (diaFiltro !== 'todos') {
+                            return sem.inicio <= diaFiltro && sem.fin >= diaFiltro;
+                        }
+                        if (mesFiltro !== 'todos') {
+                            const partesMes = mesFiltro.split('-').map(Number);
+                            const inicioMes = `${mesFiltro}-01`;
+                            const finMes = new Date(Date.UTC(partesMes[0], partesMes[1], 0))
+                                .toISOString().slice(0, 10);
+                            return sem.inicio <= finMes && sem.fin >= inicioMes;
+                        }
+                        if (semFiltro !== 'todas') {
+                            return obtenerClaveSem(sem) === semFiltro;
+                        }
+                        return true;
+                    })
+                    : [];
+                const hayProdPeriodo = semanasPeriodoProd.length > 0;
+                const semanaResumen = semanasPeriodoProd.length
+                    ? semanasPeriodoProd[semanasPeriodoProd.length - 1]
+                    : null;
 
                 let filasCruce = [];
-                if (hayProd) {
-                    filasCruce = obtenerRegistrosCruceFiltrados();
-                    const ultimaSemObj = semFiltro === 'todas'
-                        ? PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1]
-                        : (PRODUCCION_DATA.semanas.find(s => s.claveSem === semFiltro) || PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1]);
-                    const ultimaClaveSem = obtenerClaveSem(ultimaSemObj);
+                if (hayProdPeriodo) {
+                    filasCruce = obtenerRegistrosCruceFiltrados(semanasPeriodoProd);
+                    const ultimaSemObj = semanaResumen;
+                    const ultimaClaveSem = semanaResumen ? obtenerClaveSem(semanaResumen) : null;
                     const filasUlt = filasCruce.filter(f => f.claveSem === ultimaClaveSem);
                     const activas = filasUlt.filter(f => f.avesActual > 0);
 
@@ -205,7 +268,9 @@ async function exportarExcelDashboard() {
 
                     wsExec.mergeCells(filaActual, 1, filaActual, 9);
                     const tProd = wsExec.getCell(filaActual, 1);
-                    tProd.value = '2. RESUMEN PRODUCTIVO (EXCEL SEMANAL SÁB–VIE · EXCLUYE GALPONES EN LIMPIEZA Y G18 SIN MÉTRICAS)';
+                    tProd.value = semanaResumen
+                        ? `2. PRODUCCION SEMANAL: ${semanaResumen.etiqueta} (${semanaResumen.textoRango})`
+                        : '2. PRODUCCION SEMANAL: sin semana coincidente con este periodo';
                     tProd.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: C_SLATE_DARK } };
                     wsExec.getRow(filaActual).height = 22;
                     filaActual++;
@@ -251,6 +316,17 @@ async function exportarExcelDashboard() {
                     filaActual += 2;
                 }
 
+                if (!hayProdPeriodo) {
+                    wsExec.mergeCells(filaActual, 1, filaActual, 9);
+                    const notaProd = wsExec.getCell(filaActual, 1);
+                    notaProd.value = '2. PRODUCCI\u00d3N SEMANAL: el Excel de producci\u00f3n no contiene registros para el periodo seleccionado.';
+                    notaProd.font = { name: 'Calibri', size: 10.5, italic: true, color: { argb: C_SLATE_DARK } };
+                    notaProd.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: C_GRAY_BG } };
+                    notaProd.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true, indent: 1 };
+                    notaProd.border = bordeFino;
+                    wsExec.getRow(filaActual).height = 30;
+                    filaActual += 2;
+                }
                 wsExec.mergeCells(filaActual, 1, filaActual, 9);
                 const tZona = wsExec.getCell(filaActual, 1);
                 tZona.value = '3. COMPARATIVA CONSOLIDADA POR ZONA OPERATIVA';
@@ -259,9 +335,9 @@ async function exportarExcelDashboard() {
                 filaActual++;
 
                 estilizarHeaderTabla(wsExec, filaActual, [
-                    'Zona', 'Rango Galpones', 'Temp. Prom. (°C)', 'Temp. Máx. (°C)',
+                    'Zona', 'Rango Galpones', 'Sensación térmica prom. (°C)', 'Sensación térmica máx. (°C)',
                     'Humedad Prom. (%)', 'Aves Activas', '% Postura Pond.',
-                    'Javas / día', 'Alertas Críticas'
+                    'Javas / día', 'Lecturas cr\u00edticas'
                 ], C_SLATE_DARK);
                 filaActual++;
 
@@ -269,14 +345,12 @@ async function exportarExcelDashboard() {
                     const regsZ = filtrados.filter(r => r.encargado === zona);
                     const tZ = regsZ.map(r => sensTemp(r)).filter(v => v !== null);
                     const hZ = regsZ.map(r => r.hum).filter(v => v !== null);
-                    const critZ = regsZ.filter(r => sensTemp(r) !== null && sensTemp(r) >= UMBRAL_TEMP_CRIT).length;
+                    const critZ = regsZ.filter(r => clasificarNivel(sensTemp(r), r.hum) === 'critico').length;
 
                     let avesZ = '—', postZ = '—', javasZ = '—';
-                    if (hayProd) {
-                        const ultimaSemObj = semFiltro === 'todas'
-                            ? PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1]
-                            : (PRODUCCION_DATA.semanas.find(s => s.claveSem === semFiltro) || PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1]);
-                        const ultimaClaveSem = obtenerClaveSem(ultimaSemObj);
+                    if (hayProdPeriodo) {
+                        const ultimaSemObj = semanaResumen;
+                        const ultimaClaveSem = semanaResumen ? obtenerClaveSem(semanaResumen) : null;
                         const fZ = filasCruce.filter(f => f.claveSem === ultimaClaveSem && f.zona === zona && f.avesActual > 0);
                         const sumAves = fZ.reduce((a, b) => a + b.avesActual, 0);
                         const sumJavas = fZ.reduce((a, b) => a + b.javasDiarias, 0);
@@ -372,11 +446,9 @@ async function exportarExcelDashboard() {
                 wsExec.addImage(img1, { tl: { col: 0, row: filaImg }, ext: { width: 520, height: 250 } });
                 chL1.destroy();
 
-                if (hayProd) {
-                    const ultimaSemObj = semFiltro === 'todas'
-                        ? PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1]
-                        : (PRODUCCION_DATA.semanas.find(s => s.claveSem === semFiltro) || PRODUCCION_DATA.semanas[PRODUCCION_DATA.semanas.length - 1]);
-                    const ultimaClaveSem = obtenerClaveSem(ultimaSemObj);
+                if (hayProdPeriodo) {
+                    const ultimaSemObj = semanaResumen;
+                    const ultimaClaveSem = semanaResumen ? obtenerClaveSem(semanaResumen) : null;
                     const fUlt = filasCruce.filter(f => f.claveSem === ultimaClaveSem);
                     const cLine2 = crearCanvas(640, 310);
                     const chL2 = new Chart(cLine2.getContext('2d'), {
@@ -423,14 +495,14 @@ async function exportarExcelDashboard() {
                     chL2.destroy();
                 }
 
-                if (hayProd) {
+                if (hayProdPeriodo) {
                     const wsCruce = wb.addWorksheet('Cruce Clima x Prod', { views: [{ state: 'frozen', ySplit: 4 }] });
                     aplicarBanner(wsCruce, 'MATRIZ INTEGRADA CLIMA × PRODUCCIÓN (SEMANA OPERATIVA SÁB–VIE)', subInfo, 17);
                     estilizarHeaderTabla(wsCruce, 4, [
                         'Semana', 'Rango (Sáb–Vie)', 'Zona', 'Galpón', 'Estado', 'Línea',
                         'Aves Actual', '% Postura', '% Std', 'Dif. (pp)', 'Javas/día',
-                        'Agua (ml)', 'Temp. Prom (°C)', 'Temp. Máx (°C)', 'Hum. Prom (%)',
-                        'Hrs Calor ≥28°C', 'Hrs Calor ≥26.5°C'
+                        'Agua (ml)', 'Sensación térmica prom. (°C)', 'Sensación térmica máx. (°C)', 'Hum. Prom (%)',
+                        `Hrs Calor ${String.fromCharCode(0x2265)}${UMBRAL_TEMP_CRIT}${String.fromCharCode(0x00B0)}C`, `Hrs Calor ${String.fromCharCode(0x2265)}${UMBRAL_TEMP_PREV}${String.fromCharCode(0x00B0)}C`
                     ], C_SLATE_DARK);
 
                     filasCruce.forEach((f, idx) => {
@@ -462,10 +534,10 @@ async function exportarExcelDashboard() {
                                 let estadoExcel = f.estadoOperativo;
                                 const sinClima = !f.horasMonitoreadas || f.horasMonitoreadas <= 0;
                                 const sinAves = !f.avesActual || f.avesActual <= 0;
-                                const estadosFijos = ['critico', 'preventivo', 'limpieza', 'venta', 'sin_metricas', 'sin_enlace'];
+                                const estadosFijos = ['critico', 'preventivo', 'limpieza', 'venta', 'sin_metricas', 'sin_enlace', 'sin_datos', 'inactivo'];
                                 if (!estadosFijos.includes(estadoExcel)) {
                                     if (sinClima && sinAves) estadoExcel = 'sin_dato';
-                                    else if (sinAves) estadoExcel = 'optimo_sin_prod';
+                                    else if (sinAves) estadoExcel = 'inactivo';
                                 }
                                 aplicarBadgeEstado(c, estadoExcel);
                             }
@@ -534,59 +606,142 @@ async function exportarExcelDashboard() {
                     { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }
                 ];
 
-                const wsAlert = wb.addWorksheet('Alertas Climáticas', { views: [{ state: 'frozen', ySplit: 4 }] });
+                const wsAlert = wb.addWorksheet('Alertas Clim\u00e1ticas', { views: [{ state: 'frozen', ySplit: 4 }] });
                 const incidencias = filtrados
-                    .filter(r => nivelPorSensacion(sensTemp(r)) !== 'normal')
-                    .sort((a, b) => {
-                        const sevA = nivelPorSensacion(sensTemp(a)) === 'critico' ? 2 : 1;
-                        const sevB = nivelPorSensacion(sensTemp(b)) === 'critico' ? 2 : 1;
-                        return sevB - sevA || b.fecha.localeCompare(a.fecha) || b.hora.localeCompare(a.hora);
-                    });
+                    .filter(r => ['preventivo', 'critico'].includes(clasificarNivel(sensTemp(r), r.hum)));
 
-                aplicarBanner(wsAlert, `BITÁCORA DE ALERTAS CLIMÁTICAS (${incidencias.length} EVENTOS)`, subInfo, 10);
+                const gruposAlertas = new Map();
+                const actualizarMax = (actual, valor) =>
+                    typeof valor === 'number' && Number.isFinite(valor)
+                        ? Math.max(actual === null ? valor : actual, valor)
+                        : actual;
+
+                incidencias.forEach(r => {
+                    const nivel = clasificarNivel(sensTemp(r), r.hum);
+                    const clave = `${r.encargado}|${r.galpon}`;
+                    const marca = `${r.fecha} ${String(r.hora || '').slice(0, 5)}`;
+                    const sVal = sensTemp(r);
+
+                    if (!gruposAlertas.has(clave)) {
+                        gruposAlertas.set(clave, {
+                            zona: r.encargado,
+                            galpon: r.galpon,
+                            criticas: 0,
+                            preventivas: 0,
+                            primera: marca,
+                            ultima: marca,
+                            maxSens: null,
+                            maxHum: null,
+                            motivos: new Set()
+                        });
+                    }
+
+                    const grupo = gruposAlertas.get(clave);
+                    if (nivel === 'critico') grupo.criticas++;
+                    else grupo.preventivas++;
+
+                    if (marca < grupo.primera) grupo.primera = marca;
+                    if (marca > grupo.ultima) grupo.ultima = marca;
+                    grupo.maxSens = actualizarMax(grupo.maxSens, sVal);
+                    grupo.maxHum = actualizarMax(grupo.maxHum, r.hum);
+
+                    if (sVal !== null && sVal !== undefined &&
+                        (sVal >= UMBRAL_TEMP_CRIT || sVal > UMBRAL_TEMP_PREV)) {
+                        grupo.motivos.add('Sensaci\u00f3n t\u00e9rmica');
+                    }
+                    if (r.hum !== null && r.hum !== undefined && r.hum > UMBRAL_HUM_PREV) {
+                        grupo.motivos.add('Humedad');
+                    }
+                });
+
+                const resumenAlertas = Array.from(gruposAlertas.values()).sort((a, b) => {
+                    const numA = Number(String(a.galpon).match(/\d+/)?.[0] || 0);
+                    const numB = Number(String(b.galpon).match(/\d+/)?.[0] || 0);
+                    return numA - numB;
+                });
+
+                aplicarBanner(
+                    wsAlert,
+                    `RESUMEN DE ALERTAS (${incidencias.length} LECTURAS / ${resumenAlertas.length} GALPONES)`,
+                    subInfo,
+                    11
+                );
                 estilizarHeaderTabla(wsAlert, 4, [
-                    'Severidad', 'Fecha', 'Hora', 'Zona', 'Galpón',
-                    'Sensación (°C)', 'Temp. Interior (°C)', 'Temp. Exterior (°C)', 'Humedad (%)', 'Motivo de Alerta'
+                    'Zona', 'Galp\u00f3n', 'Nivel m\u00e1ximo', 'Lecturas alertadas',
+                    'Lecturas cr\u00edticas', 'Lecturas preventivas', 'Primera lectura',
+                    '\u00daltima lectura', 'Sensaci\u00f3n m\u00e1x. (\u00b0C)', 'Humedad m\u00e1x. (%)',
+                    'Motivos observados'
                 ], C_ORANGE);
 
-                if (!incidencias.length) {
-                    wsAlert.mergeCells(5, 1, 5, 10);
+                if (!resumenAlertas.length) {
+                    wsAlert.mergeCells(5, 1, 5, 11);
                     const cOk = wsAlert.getCell(5, 1);
-                    cOk.value = `Sin incidencias climáticas en el período seleccionado (< ${UMBRAL_TEMP_PREV}°C y ≤ ${UMBRAL_HUM_PREV}%).`;
+                    cOk.value = filtrados.length
+                        ? `No se detectaron lecturas que superen los umbrales en ${filtrados.length} registros evaluados.`
+                        : 'No hay lecturas clim\u00e1ticas para evaluar en el periodo y los filtros seleccionados.';
                     cOk.font = { name: 'Calibri', size: 10.5, italic: true, color: { argb: C_GREEN_TXT } };
                     cOk.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: C_GREEN_BG } };
                     cOk.alignment = { vertical: 'middle', horizontal: 'center' };
                     wsAlert.getRow(5).height = 26;
                 } else {
-                    incidencias.forEach((r, idx) => {
+                    resumenAlertas.forEach((grupo, idx) => {
                         const row = wsAlert.getRow(5 + idx);
-                        row.height = 20;
-                        const sVal = sensTemp(r);
-                        const nivel = nivelPorSensacion(sVal);
-                        const motivos = [];
-                        if (sVal !== null && sVal >= UMBRAL_TEMP_CRIT) motivos.push(`Sens. crítica (${sVal.toFixed(1)}°C ≥ ${UMBRAL_TEMP_CRIT.toFixed(1)}°C)`);
-                        else if (sVal !== null && sVal >= UMBRAL_TEMP_PREV) motivos.push(`Sens. preventiva (${sVal.toFixed(1)}°C ≥ ${UMBRAL_TEMP_PREV.toFixed(1)}°C)`);
-                        if (r.hum !== null && r.hum > UMBRAL_HUM_CRIT) motivos.push(`Humedad crítica (${r.hum}% > ${UMBRAL_HUM_CRIT}%)`);
-                        else if (r.hum !== null && r.hum > UMBRAL_HUM_PREV) motivos.push(`Humedad preventiva (${r.hum}% > ${UMBRAL_HUM_PREV}%)`);
+                        row.height = 26;
+                        const nivelMax = grupo.criticas > 0 ? 'critico' : 'preventivo';
+                        const total = grupo.criticas + grupo.preventivas;
+                        const valores = [
+                            grupo.zona,
+                            grupo.galpon,
+                            nivelMax,
+                            total,
+                            grupo.criticas,
+                            grupo.preventivas,
+                            grupo.primera,
+                            grupo.ultima,
+                            grupo.maxSens,
+                            grupo.maxHum,
+                            Array.from(grupo.motivos).join(' + ')
+                        ];
 
-                        ['', r.fecha, r.hora.slice(0, 5), r.encargado, r.galpon, sVal, r.temp, r.ext, r.hum, motivos.join(' · ')].forEach((v, cIdx) => {
+                        valores.forEach((v, cIdx) => {
                             const c = row.getCell(cIdx + 1);
-                            c.value = v !== null ? v : '—';
+                            c.value = cIdx === 2 ? '' : (v !== null && v !== undefined ? v : '\u2014');
                             c.border = bordeFino;
                             c.font = { name: 'Calibri', size: 10, color: { argb: C_SLATE_DARK } };
-                            c.alignment = { vertical: 'middle', horizontal: cIdx === 9 ? 'left' : 'center', indent: cIdx === 9 ? 1 : 0 };
-                            if (cIdx === 0) aplicarBadgeEstado(c, nivel);
-                            if ([5, 6, 7].includes(cIdx) && typeof v === 'number') c.numFmt = '0.0';
-                            if (cIdx === 8 && typeof v === 'number') c.numFmt = '0';
+                            c.alignment = {
+                                vertical: 'middle',
+                                horizontal: cIdx === 10 ? 'left' : 'center',
+                                wrapText: true,
+                                indent: cIdx === 10 ? 1 : 0
+                            };
+                            if (cIdx === 2) aplicarBadgeEstado(c, nivelMax);
+                            if ([3, 4, 5].includes(cIdx)) c.numFmt = '0';
+                            if (cIdx === 8 && typeof v === 'number') c.numFmt = '0.0';
+                            if (cIdx === 9 && typeof v === 'number') c.numFmt = '0';
                         });
                     });
-                    wsAlert.autoFilter = { from: 'A4', to: `J${4 + incidencias.length}` };
+                    wsAlert.autoFilter = { from: 'A4', to: `K${4 + resumenAlertas.length}` };
                 }
 
                 wsAlert.columns = [
-                    { width: 16 }, { width: 13 }, { width: 9 }, { width: 11 }, { width: 13 },
-                    { width: 16 }, { width: 18 }, { width: 18 }, { width: 14 }, { width: 42 }
+                    { width: 12 }, { width: 13 }, { width: 15 }, { width: 16 },
+                    { width: 14 }, { width: 17 }, { width: 20 }, { width: 20 },
+                    { width: 16 }, { width: 14 }, { width: 30 }
                 ];
+
+                for (const ws of wb.worksheets) {
+                    ws.pageSetup = {
+                        paperSize: 9,
+                        orientation: 'landscape',
+                        fitToPage: true,
+                        fitToWidth: 1,
+                        fitToHeight: 0
+                    };
+                    ws.pageMargins = {
+                        left: 0.25, right: 0.25, top: 0.5, bottom: 0.5,
+                        header: 0.2, footer: 0.2
+                    };
+                }
 
                 const buffer = await wb.xlsx.writeBuffer();
                 const blob = new Blob([buffer], {
@@ -596,11 +751,11 @@ async function exportarExcelDashboard() {
                 const a = document.createElement('a');
                 const sufijo = objSem ? (objSem.claveSem || objSem.etiqueta.replace(/\s+/g, '')) : (diaFiltro !== 'todos' ? diaFiltro : (mesFiltro !== 'todos' ? mesFiltro : 'Consolidado'));
                 a.href = url;
-                a.download = `Reporte_Mamay_${sufijo}.xlsx`;
+                a.download = `Reporte_Mamay_${sufijo}_G${seleccionadosTodos.length}.xlsx`;
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
-                URL.revokeObjectURL(url);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
             } catch (err) {
                 console.error('Error generando Excel:', err);
                 alert('Ocurrió un error al generar el archivo Excel.');

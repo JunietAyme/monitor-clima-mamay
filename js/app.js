@@ -148,6 +148,7 @@ function recargarDatosEnVivo() {
             }
 
             poblarSelectorDias(mes, false);
+            if (typeof poblarSelectorSemanasPorMes === 'function') poblarSelectorSemanasPorMes(mes);
             aplicarFiltros();
         }
 
@@ -199,31 +200,72 @@ function recargarDatosEnVivo() {
             const mesesSet = new Set(window.MAMAY_MANIFEST?.meses || []);
             galponesConDatos = new Set();
             galponesEnLinea = new Set();
-            let ultimaFechaGlobal = '';
+
+            const numeroValido = valor =>
+                valor !== null && valor !== undefined && valor !== '' && Number.isFinite(Number(valor));
+            const tieneMetricaClimatica = r =>
+                numeroValido(sensTemp(r)) || numeroValido(r.temp) || numeroValido(r.hum);
 
             registros.forEach(r => {
-                if (r.fecha) {
-                    mesesSet.add(r.fecha.substring(0, 7));
-                    if (r.fecha > ultimaFechaGlobal) ultimaFechaGlobal = r.fecha;
-                }
+                if (r.fecha) mesesSet.add(r.fecha.substring(0, 7));
                 if (r.galpon) galponesConDatos.add(r.galpon);
-            });
+                if (!r.galpon || !r.fecha || !r.hora || !ultimaMarca) return;
 
-            registros.forEach(r => {
-                if (r.fecha === ultimaFechaGlobal && r.galpon) {
+                const hhmm = String(r.hora).slice(0, 5);
+                if (`${r.fecha} ${hhmm}` === ultimaMarca && tieneMetricaClimatica(r)) {
                     galponesEnLinea.add(r.galpon);
                 }
             });
 
-            const conLecturaHoy = new Set(
-                registros
-                    .filter(r => r.fecha === ultimaFechaGlobal && r.galpon && (sensTemp(r) !== null || r.temp !== null || r.hum !== null))
-                    .map(r => r.galpon)
+            const partesMarca = ultimaMarca ? ultimaMarca.split(' ') : [];
+            const marcaMs = partesMarca.length === 2
+                ? new Date(`${partesMarca[0]}T${partesMarca[1]}:00-05:00`).getTime()
+                : NaN;
+            const minutosDesdeCaptura = Number.isFinite(marcaMs)
+                ? Math.max(0, Math.floor((Date.now() - marcaMs) / 60000))
+                : null;
+            const desactualizada = minutosDesdeCaptura === null || minutosDesdeCaptura > 90;
+
+            const totalBaseOperativo = Math.min(15, TOTAL_GALPONES_GRANJA);
+            const galponesOperativos = CATALOGO_GALPONES.filter(g =>
+                obtenerNumGalpon(g) <= totalBaseOperativo || galponesConDatos.has(g) || galponesEnLinea.has(g)
             );
-            const sinDatoHoy = Math.max(0, galponesEnLinea.size - conLecturaHoy.size);
-            const detalleSinDato = sinDatoHoy > 0 ? ` (${sinDatoHoy} sin dato)` : '';
+            const galponesOperativosSet = new Set(galponesOperativos);
+            const lecturasOperativas = Array.from(galponesEnLinea)
+                .filter(g => galponesOperativosSet.has(g)).length;
+            const nombresSinLectura = galponesOperativos
+                .filter(g => !galponesEnLinea.has(g))
+                .map(g => g.replace('Galp\u00f3n ', 'G'));
+            const nombresPendientes = CATALOGO_GALPONES
+                .filter(g => !galponesOperativosSet.has(g))
+                .map(g => g.replace('Galp\u00f3n ', 'G'));
+            const faltantesTexto = [
+                nombresSinLectura.length ? `Sin lectura (operativos): ${nombresSinLectura.join(', ')}` : '',
+                nombresPendientes.length ? `En conexi\u00f3n/instalaci\u00f3n: ${nombresPendientes.join(', ')}` : ''
+            ].filter(Boolean).join(' \u00b7 ') || 'Cobertura completa';
+            const fechaCapturaTexto = partesMarca.length === 2
+                ? `${partesMarca[0].slice(8, 10)}/${partesMarca[0].slice(5, 7)} ${partesMarca[1]}`
+                : 'Sin capturas disponibles';
+            const estadoCapturaTexto = desactualizada
+                ? (minutosDesdeCaptura === null ? 'sin datos' : `desactualizada hace ${minutosDesdeCaptura} min`)
+                : `actualizada hace ${minutosDesdeCaptura} min`;
+
             document.getElementById('lbl-subtitulo-header').textContent =
-                `Telemetría · ${conLecturaHoy.size} en línea${detalleSinDato} / ${TOTAL_GALPONES_GRANJA} galpones`;
+                `Telemetr\u00eda \u00b7 ${lecturasOperativas}/${galponesOperativos.length} operativos con lectura en la \u00faltima captura`;
+            document.getElementById('kpi-cobertura').textContent =
+                `${lecturasOperativas} / ${galponesOperativos.length}`;
+
+            const detalleCobertura = document.getElementById('kpi-cobertura-detalle');
+            detalleCobertura.textContent =
+                `${fechaCapturaTexto} \u00b7 ${estadoCapturaTexto} \u00b7 ${faltantesTexto}`;
+            detalleCobertura.title = detalleCobertura.textContent;
+
+            const puntoCobertura = document.getElementById('kpi-cobertura-punto');
+            puntoCobertura.className = `w-2 h-2 rounded-full ${
+                desactualizada
+                    ? 'bg-apple-red'
+                    : (lecturasOperativas < galponesOperativos.length ? 'bg-apple-orange' : 'bg-apple-green')
+            }`;
 
             const selectMes = document.getElementById('filtro-mes');
             const mesPrevio = selectMes.value;
@@ -304,7 +346,7 @@ function recargarDatosEnVivo() {
             });
 
             const activosEnLinea = Array.from(galponesActivos).filter(g => galponesEnLinea.has(g)).length;
-            document.getElementById('hint-modo').textContent = `${activosEnLinea} en línea`;
+            document.getElementById('hint-modo').textContent = `${activosEnLinea} con lectura en última captura`;
             actualizarEstadoBotonesPreset();
         }
 
@@ -482,16 +524,27 @@ function recargarDatosEnVivo() {
                 const zona = num <= 9 ? 'Arias' : 'Castillo';
 
                 if (!enLinea) {
+                    const estadosSinLectura = {
+                        8: ['Sin lectura \u00b7 posible limpieza/desconexi\u00f3n', 'Confirmar condici\u00f3n operativa'],
+                        10: ['Sin lectura \u00b7 posible limpieza/desconexi\u00f3n', 'Confirmar condici\u00f3n operativa'],
+                        16: ['Pendiente de conexi\u00f3n', 'Controlador a\u00fan sin enlace BFN'],
+                        17: ['Pendiente de conexi\u00f3n', 'Controlador a\u00fan sin enlace BFN'],
+                        18: ['En instalaci\u00f3n', 'Implementaci\u00f3n en proceso'],
+                    };
+                    const estado = estadosSinLectura[num] || (tieneHistorico
+                        ? ['Sin lectura reciente', 'Hay registros anteriores; revisar se\u00f1al']
+                        : ['Sin historial de telemetr\u00eda', 'No hay lecturas guardadas']);
+
                     const card = document.createElement('div');
-                    card.className = 'rounded-2xl border border-dashed border-black/[0.08] dark:border-white/[0.1] bg-black/[0.01] dark:bg-white/[0.015] p-3 flex flex-col justify-between opacity-65';
+                    card.className = 'rounded-2xl border border-dashed border-black/[0.08] dark:border-white/[0.1] bg-black/[0.01] dark:bg-white/[0.015] p-3 flex flex-col justify-between opacity-80';
                     card.innerHTML = `
                         <div class="flex items-center justify-between w-full">
-                            <span class="text-xs font-bold tracking-tight text-zinc-500">${numCorto} · <span class="font-normal text-[10px]">${zona}</span></span>
+                            <span class="text-xs font-bold tracking-tight text-zinc-500">${numCorto} \u00b7 <span class="font-normal text-[10px]">${zona}</span></span>
                             <span class="w-2 h-2 rounded-full bg-zinc-500"></span>
                         </div>
                         <div class="mt-2.5">
-                            <div class="text-xs font-medium text-apple-grayText">${tieneHistorico ? 'Fuera de línea' : 'Sin enlace BFN'}</div>
-                            <div class="text-[10px] text-zinc-500 mt-0.5">${num === 18 ? 'Sin métricas aún' : (tieneHistorico ? 'Solo historial antiguo' : 'Pendiente red')}</div>
+                            <div class="text-xs font-medium text-apple-grayText">${estado[0]}</div>
+                            <div class="text-[10px] text-zinc-500 mt-0.5">${estado[1]}</div>
                         </div>
                     `;
                     grid.appendChild(card);

@@ -10,6 +10,7 @@ import math
 import re
 import subprocess
 import sys
+import unicodedata
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -32,6 +33,56 @@ def _total_galpones() -> int:
     except Exception:
         pass
     return 18
+
+
+def _normalizar_encabezado_excel(valor) -> str:
+    texto = unicodedata.normalize("NFKD", str(valor or ""))
+    texto = "".join(ch for ch in texto if not unicodedata.combining(ch))
+    return re.sub(r"[^A-Z0-9%]+", " ", texto.upper()).strip()
+
+
+def _mapear_columnas_produccion(rows: list[tuple], header_idx: int) -> dict[str, int | None]:
+    grupo_actual = ""
+    entradas = []
+    grupo_row = rows[header_idx - 1] if header_idx > 0 else ()
+    encabezados = rows[header_idx]
+    for pos in range(max(len(grupo_row), len(encabezados))):
+        grupo = _normalizar_encabezado_excel(grupo_row[pos] if pos < len(grupo_row) else None)
+        if grupo:
+            grupo_actual = grupo
+        header = _normalizar_encabezado_excel(encabezados[pos] if pos < len(encabezados) else None)
+        entradas.append({"col": pos + 1, "h": header, "g": grupo_actual, "t": f"{grupo_actual} {header}".strip()})
+
+    def find(pred):
+        return next((e["col"] for e in entradas if pred(e["h"], e["g"], e["t"])), None)
+
+    return {
+        "fase": find(lambda h,g,t: "FASE" in h) or 2,
+        "linea": find(lambda h,g,t: "LINEA" in h) or 3,
+        "glp": find(lambda h,g,t: "GLP" in h) or 4,
+        "avesActual": find(lambda h,g,t: "AVES" in h and "ACTUAL" in h) or 5,
+        "edadSem": find(lambda h,g,t: "EDAD" in h) or 6,
+        "postStd": find(lambda h,g,t: "POSTURA" in g and "STD" in h) or 7,
+        "postSem": find(lambda h,g,t: "POSTURA" in g and ("SEM" in h or "REAL" in h)) or 8,
+        "difPost": find(lambda h,g,t: h == "DIF" or "DIFERENCIA" in h),
+        "ventaEstado": find(lambda h,g,t: h == "VENTA" or "ESTADO VENTA" in h),
+        "muertos": find(lambda h,g,t: "MUERTOS" in h) or 11,
+        "mortSemPct": find(lambda h,g,t: "MORTALIDAD" in g and ("%" in h or "SEM" in h) and "ACUM" not in h and "STD" not in h) or 12,
+        "mortAcumPct": find(lambda h,g,t: "MORTALIDAD" in g and "ACUM" in h) or 13,
+        "mortStdPct": find(lambda h,g,t: "MORTALIDAD" in g and "STD" in h) or 14,
+        "graStd": find(lambda h,g,t: ("ALIMENT" in g or "GRA" in h) and "GRA" in h and "STD" in h) or 15,
+        "graSem": find(lambda h,g,t: ("ALIMENT" in g or "GRA" in h) and "GRA" in h and "SEM" in h) or 16,
+        "convStd": find(lambda h,g,t: "CONVERSION" in t and "STD" in h) or 17,
+        "convReal": find(lambda h,g,t: "CONVERSION" in t and "REAL" in h) or 18,
+        "pesoAve": find(lambda h,g,t: "PESO AVE" in t and ("GR" in h or "REAL" in h)) or find(lambda h,g,t: "PESO AVE" in t) or 19,
+        "aguaMl": find(lambda h,g,t: "AGUA" in t) or 21,
+        "pesoHuevoStd": find(lambda h,g,t: "PESO HUEVO" in g and "STD" in h) or 22,
+        "pesoHuevoReal": find(lambda h,g,t: "PESO HUEVO" in g and "REAL" in h) or 23,
+        "masaHuevoStd": find(lambda h,g,t: "MASA HUEVO" in g and "STD" in h),
+        "masaHuevoReal": find(lambda h,g,t: "MASA HUEVO" in g and "REAL" in h),
+        "huevosAveStd": find(lambda h,g,t: ("HUEVOS AVE" in g or "HUEVOS ALOJADA" in g) and "STD" in h),
+        "huevosAveReal": find(lambda h,g,t: ("HUEVOS AVE" in g or "HUEVOS ALOJADA" in g) and "REAL" in h),
+    }
 
 
 def num_val(v):
@@ -139,8 +190,9 @@ def procesar_excel_produccion(ruta_xlsx: Path, fecha_ref_iso: str | None = None)
                 continue
 
             header_idx = 8
-            for idx in range(min(5, len(rows)), min(12, len(rows))):
-                if any("GLP" in str(c or "").upper() for c in rows[idx]):
+            for idx in range(min(20, len(rows))):
+                textos = [_normalizar_encabezado_excel(c) for c in rows[idx]]
+                if any("FASE" in t for t in textos) and any("LINEA" in t for t in textos) and any("GLP" in t for t in textos):
                     header_idx = idx
                     break
 
@@ -228,16 +280,23 @@ def procesar_excel_produccion(ruta_xlsx: Path, fecha_ref_iso: str | None = None)
             header_idx = h["header_idx"]
             rows = h["rows"]
 
+            columnas = _mapear_columnas_produccion(rows, header_idx)
+            requeridas = ("masaHuevoStd", "masaHuevoReal", "huevosAveStd", "huevosAveReal")
+            if any(not columnas.get(campo) for campo in requeridas):
+                raise ValueError(
+                    f"La pestaña '{h['sheet_name']}' no incluye columnas de masa de huevo y huevos por ave alojada (estándar/real)."
+                )
             for row in rows[header_idx + 1 :]:
-                def cell(col_1based: int):
-                    pos = col_1based - 1
-                    return row[pos] if pos < len(row) else None
+                def cell(campo: str):
+                    col = columnas.get(campo)
+                    pos = col - 1 if col else -1
+                    return row[pos] if 0 <= pos < len(row) else None
 
-                fase = str(cell(2) or "").strip()
+                fase = str(cell("fase") or "").strip()
                 if "TOTAL" in fase.upper():
                     continue
 
-                glp_raw = str(cell(4) or "").strip()
+                glp_raw = str(cell("glp") or "").strip()
                 if not glp_raw or "GLP" not in glp_raw.upper():
                     continue
 
@@ -247,25 +306,31 @@ def procesar_excel_produccion(ruta_xlsx: Path, fecha_ref_iso: str | None = None)
 
                 galpon_nombre = f"Galpón {num_galpon:02d}"
                 zona = "Arias" if num_galpon <= 9 else "Castillo"
-                linea = str(cell(3) or "").strip()
-                aves_actual = num_val(cell(5)) or 0
-                edad_sem = num_val(cell(6))
-                post_std = num_val(cell(7))
-                post_sem = num_val(cell(8))
-                dif_post = num_val(cell(9))
-                venta_estado = str(cell(10) or "").strip()
-                muertos = num_val(cell(11)) or 0
-                mort_sem_pct = num_val(cell(12))
-                mort_acum_pct = num_val(cell(13))
-                mort_std_pct = num_val(cell(14))
-                gra_std = num_val(cell(15))
-                gra_sem = num_val(cell(16))
-                conv_std = num_val(cell(17))
-                conv_real = num_val(cell(18))
-                peso_ave = num_val(cell(19))
-                agua_ml = num_val(cell(21))
-                peso_huevo_std = num_val(cell(22))
-                peso_huevo_real = num_val(cell(23))
+                linea = str(cell("linea") or "").strip()
+                aves_actual = num_val(cell("avesActual")) or 0
+                edad_sem = num_val(cell("edadSem"))
+                post_std = num_val(cell("postStd"))
+                post_sem = num_val(cell("postSem"))
+                dif_post = num_val(cell("difPost"))
+                if dif_post is None and post_sem is not None and post_std is not None:
+                    dif_post = post_sem - post_std
+                venta_estado = str(cell("ventaEstado") or "").strip()
+                muertos = num_val(cell("muertos")) or 0
+                mort_sem_pct = num_val(cell("mortSemPct"))
+                mort_acum_pct = num_val(cell("mortAcumPct"))
+                mort_std_pct = num_val(cell("mortStdPct"))
+                gra_std = num_val(cell("graStd"))
+                gra_sem = num_val(cell("graSem"))
+                conv_std = num_val(cell("convStd"))
+                conv_real = num_val(cell("convReal"))
+                peso_ave = num_val(cell("pesoAve"))
+                agua_ml = num_val(cell("aguaMl"))
+                peso_huevo_std = num_val(cell("pesoHuevoStd"))
+                peso_huevo_real = num_val(cell("pesoHuevoReal"))
+                masa_huevo_std = num_val(cell("masaHuevoStd"))
+                masa_huevo_real = num_val(cell("masaHuevoReal"))
+                huevos_ave_std = num_val(cell("huevosAveStd"))
+                huevos_ave_real = num_val(cell("huevosAveReal"))
 
                 javas_diarias = (
                     (aves_actual * (post_sem / 100.0)) / 360.0
@@ -305,6 +370,10 @@ def procesar_excel_produccion(ruta_xlsx: Path, fecha_ref_iso: str | None = None)
                     "aguaMl": agua_ml,
                     "pesoHuevoStd": peso_huevo_std,
                     "pesoHuevoReal": peso_huevo_real,
+                    "masaHuevoStd": masa_huevo_std,
+                    "masaHuevoReal": masa_huevo_real,
+                    "huevosAveStd": huevos_ave_std,
+                    "huevosAveReal": huevos_ave_real,
                     "javasDiarias": javas_diarias,
                 })
     finally:

@@ -365,13 +365,15 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
         }
 
         // --- VISTA 2: CRUCE CLIMA × PRODUCCIÓN ---
-        function obtenerRegistrosCruceFiltrados() {
+        function obtenerRegistrosCruceFiltrados(semanasOverride = null) {
             const semFiltro = document.getElementById('filtro-semana').value;
             const seleccionadosTodos = CATALOGO_GALPONES.filter(g => galponesActivos.has(g));
             const multiAnio = tieneMultiplesAniosProduccion();
-            const semanasElegidas = semFiltro === 'todas'
-                ? PRODUCCION_DATA.semanas
-                : PRODUCCION_DATA.semanas.filter(s => s.claveSem === semFiltro);
+            const semanasElegidas = Array.isArray(semanasOverride)
+                ? semanasOverride
+                : (semFiltro === 'todas'
+                    ? PRODUCCION_DATA.semanas
+                    : PRODUCCION_DATA.semanas.filter(s => s.claveSem === semFiltro));
 
             const filas = [];
             semanasElegidas.forEach(sem => {
@@ -616,7 +618,73 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
             renderizarGraficosCruce(filas, filasUltimaSem);
         }
 
+        function renderizarGraficosProduccionExcel() {
+            const canvasHuevos = document.getElementById('chartHuevosAve');
+            const canvasMasa = document.getElementById('chartMasaHuevo');
+            if (!canvasHuevos || !canvasMasa) return;
+            if (chartHuevosAveInst) chartHuevosAveInst.destroy();
+            if (chartMasaHuevoInst) chartMasaHuevoInst.destroy();
+
+            const semanas = PRODUCCION_DATA?.semanas || [];
+            const lotes = PRODUCCION_DATA?.detalleLotes || [];
+            const seleccionados = new Set(CATALOGO_GALPONES
+                .filter(g => galponesActivos.has(g))
+                .map(g => obtenerNumGalpon(g)));
+            const labels = semanas.map(s => formatearEtiquetaSemana(s, true));
+            const valoresPorSemana = campo => semanas.map(sem => lotes
+                .filter(l => obtenerClaveSem(l) === obtenerClaveSem(sem)
+                    && seleccionados.has(Number(l.numGalpon))
+                    && Number(l.avesActual) > 0
+                    && l[campo] !== null && l[campo] !== undefined
+                    && Number.isFinite(Number(l[campo])))
+                .map(l => Number(l[campo])));
+            const promedios = valores => valores.map(xs => xs.length
+                ? Number((xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(2))
+                : null);
+
+            const isDark = document.documentElement.classList.contains('dark');
+            const tickColor = '#8E8E93';
+            const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
+            const opciones = (tituloEje, decimales = 1) => ({
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { position: 'bottom', labels: { color: tickColor, usePointStyle: true, pointStyle: 'circle', boxWidth: 7, padding: 14 } },
+                    tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y === null ? 'sin dato' : ctx.parsed.y.toFixed(decimales)} · ${ctx.dataset.lotesValidos?.[ctx.dataIndex] || 0} lotes` } }
+                },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: tickColor } },
+                    y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor }, title: { display: true, text: tituloEje, color: tickColor } }
+                }
+            });
+            const serie = (label, data, color, lotesValidos, dashed = false, tipo = 'line') => ({
+                type: tipo,
+                label, data, lotesValidos, borderColor: color, backgroundColor: color, borderWidth: dashed ? 1.8 : 2.5,
+                borderDash: dashed ? [5, 4] : [], tension: 0.25, pointRadius: 3.5, pointHoverRadius: 5,
+                spanGaps: false, fill: false
+            });
+
+            const huevosStd = valoresPorSemana('huevosAveStd');
+            const huevosReal = valoresPorSemana('huevosAveReal');
+            const masaStd = valoresPorSemana('masaHuevoStd');
+            const masaReal = valoresPorSemana('masaHuevoReal');
+            chartHuevosAveInst = new Chart(canvasHuevos.getContext('2d'), {
+                type: 'line', data: { labels, datasets: [
+                    serie('Estándar (huevos/ave alojada)', promedios(huevosStd), '#30D158', huevosStd.map(x => x.length), true),
+                    serie('Real (huevos/ave alojada)', promedios(huevosReal), '#FF9F0A', huevosReal.map(x => x.length), false, 'bar')
+                ] }, options: opciones('Huevos por ave alojada', 1)
+            });
+            chartMasaHuevoInst = new Chart(canvasMasa.getContext('2d'), {
+                type: 'line', data: { labels, datasets: [
+                    serie('Masa estándar (g)', promedios(masaStd), '#30D158', masaStd.map(x => x.length), true),
+                    serie('Masa real (g)', promedios(masaReal), '#0A84FF', masaReal.map(x => x.length), false, 'bar')
+                ] }, options: opciones('Masa de huevo (g)', 2)
+            });
+        }
+
         function renderizarGraficosCruce(filasTodasSemanas, filasSemanaActual) {
+            renderizarGraficosProduccionExcel();
             const ctx1 = document.getElementById('chartCrucePostura').getContext('2d');
             const ctx2 = document.getElementById('chartCruceAgua').getContext('2d');
             if (chartCrucePosturaInst) chartCrucePosturaInst.destroy();
@@ -689,6 +757,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                         labels,
                         datasets: [
                             {
+                                type: 'bar',
                                 label: '% Postura Real',
                                 data: filasSemanaActual.map(f => f.postSem !== null ? Number(f.postSem.toFixed(2)) : null),
                                 borderColor: '#FF9F0A',
@@ -712,7 +781,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                                 yAxisID: 'y'
                             },
                             {
-                                type: 'bar',
+                                type: 'line',
                                 label: 'Hrs Calor Severo (≥28°C)',
                                 data: filasSemanaActual.map(f => f.horasMonitoreadas > 0 ? f.horasCrit : null),
                                 backgroundColor: 'rgba(255, 69, 58, 0.28)',
@@ -811,6 +880,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     labels: labelsSem,
                     datasets: [
                         {
+                            type: 'bar',
                             label: '% Postura Real Ponderada',
                             data: seriePostReal,
                             borderColor: '#FF9F0A',

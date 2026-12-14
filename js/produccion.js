@@ -52,6 +52,53 @@ function numVal(v) {
             return anioNombre !== null ? anioNombre : anioFecha;
         }
 
+        function _normalizarEncabezadoExcel(valor) {
+            return String(valor || '').replace(/\n/g, ' ').normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9%]+/g, ' ').trim();
+        }
+
+        function _mapearColumnasProduccionExcel(ws, headerRowIdx) {
+            const groupRow = ws.getRow(Math.max(1, headerRowIdx - 1));
+            let grupoActual = '';
+            const entradas = [];
+            const maxCol = Math.max(ws.columnCount || 0, ws.getRow(headerRowIdx).cellCount || 0);
+            for (let col = 1; col <= maxCol; col++) {
+                const valorGrupo = _normalizarEncabezadoExcel(groupRow.getCell(col).value);
+                if (valorGrupo) grupoActual = valorGrupo;
+                const encabezado = _normalizarEncabezadoExcel(ws.getRow(headerRowIdx).getCell(col).value);
+                entradas.push({ col, encabezado, grupo: grupoActual, texto: `${grupoActual} ${encabezado}`.trim() });
+            }
+            const find = fn => entradas.find(e => fn(e.encabezado, e.grupo, e.texto))?.col ?? null;
+            const c = {
+                fase: find(h => h.includes('FASE')) || 2,
+                linea: find(h => h.includes('LINEA')) || 3,
+                glp: find(h => h.includes('GLP')) || 4,
+                avesActual: find(h => h.includes('AVES') && h.includes('ACTUAL')) || 5,
+                edadSem: find(h => h.includes('EDAD')) || 6,
+                postStd: find((h,g) => g.includes('POSTURA') && h.includes('STD')) || 7,
+                postSem: find((h,g) => g.includes('POSTURA') && (h.includes('SEM') || h.includes('REAL'))) || 8,
+                difPost: find(h => h === 'DIF' || h.includes('DIFERENCIA')),
+                ventaEstado: find(h => h === 'VENTA' || h.includes('ESTADO VENTA')),
+                muertos: find(h => h.includes('MUERTOS')) || 11,
+                mortSemPct: find((h,g) => g.includes('MORTALIDAD') && (h.includes('%') || h.includes('SEM')) && !h.includes('ACUM') && !h.includes('STD')) || 12,
+                mortAcumPct: find((h,g) => g.includes('MORTALIDAD') && h.includes('ACUM')) || 13,
+                mortStdPct: find((h,g) => g.includes('MORTALIDAD') && h.includes('STD')) || 14,
+                graStd: find((h,g) => (g.includes('ALIMENT') || h.includes('GRA')) && h.includes('GRA') && h.includes('STD')) || 15,
+                graSem: find((h,g) => (g.includes('ALIMENT') || h.includes('GRA')) && h.includes('GRA') && h.includes('SEM')) || 16,
+                convStd: find((h,g,t) => t.includes('CONVERSION') && h.includes('STD')) || 17,
+                convReal: find((h,g,t) => t.includes('CONVERSION') && h.includes('REAL')) || 18,
+                pesoAve: find((h,g,t) => t.includes('PESO AVE') && (h.includes('GR') || h.includes('REAL'))) || find((h,g,t) => t.includes('PESO AVE')) || 19,
+                aguaMl: find((h,g,t) => t.includes('AGUA')) || 21,
+                pesoHuevoStd: find((h,g) => g.includes('PESO HUEVO') && h.includes('STD')) || 22,
+                pesoHuevoReal: find((h,g) => g.includes('PESO HUEVO') && h.includes('REAL')) || 23,
+                masaHuevoStd: find((h,g) => g.includes('MASA HUEVO') && h.includes('STD')),
+                masaHuevoReal: find((h,g) => g.includes('MASA HUEVO') && h.includes('REAL')),
+                huevosAveStd: find((h,g) => (g.includes('HUEVOS AVE') || g.includes('HUEVOS ALOJADA')) && h.includes('STD')),
+                huevosAveReal: find((h,g) => (g.includes('HUEVOS AVE') || g.includes('HUEVOS ALOJADA')) && h.includes('REAL'))
+            };
+            return c;
+        }
+
         async function procesarExcelProduccion(event) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
@@ -77,13 +124,10 @@ function numVal(v) {
                     const anioNombre = matchSem[2] ? parseInt(matchSem[2], 10) : null;
 
                     let headerRowIdx = 9;
-                    for (let r = 6; r <= 12; r++) {
-                        let encontrado = false;
-                        ws.getRow(r).eachCell(cell => {
-                            const txt = String(cell.value || '').toUpperCase();
-                            if (txt.includes('GLP')) encontrado = true;
-                        });
-                        if (encontrado) {
+                    for (let r = 1; r <= Math.min(ws.rowCount, 20); r++) {
+                        const textos = [];
+                        ws.getRow(r).eachCell(cell => textos.push(_normalizarEncabezadoExcel(cell.value)));
+                        if (textos.some(t => t.includes('FASE')) && textos.some(t => t.includes('LINEA')) && textos.some(t => t.includes('GLP'))) {
                             headerRowIdx = r;
                             break;
                         }
@@ -149,6 +193,12 @@ function numVal(v) {
 
                 for (const h of hojasCandidatas) {
                     const infoSem = obtenerRangoSemanaOperativa(h.numSem, h.anio);
+                    const columnas = _mapearColumnasProduccionExcel(h.ws, h.headerRowIdx);
+                    const requeridas = ['masaHuevoStd', 'masaHuevoReal', 'huevosAveStd', 'huevosAveReal'];
+                    if (requeridas.some(campo => !columnas[campo])) {
+                        alert('La pestaña ' + h.sheetName + ' no incluye las columnas estándar y real de masa de huevo y huevos por ave alojada.');
+                        return;
+                    }
                     if (semanasMap.has(infoSem.claveSem)) {
                         alert(`Semana duplicada para el mismo a\u00f1o en el libro: ${infoSem.etiqueta} (${h.anio}) en pesta\u00f1a '${h.sheetName}'.`);
                         return;
@@ -157,10 +207,11 @@ function numVal(v) {
 
                     h.ws.eachRow((row, rowNumber) => {
                         if (rowNumber <= h.headerRowIdx) return;
-                        const fase = String(row.getCell(2).value || '').trim();
+                        const valor = campo => columnas[campo] ? row.getCell(columnas[campo]).value : null;
+                        const fase = String(valor('fase') || '').trim();
                         if (fase.toUpperCase().includes('TOTAL')) return;
 
-                        const glpRaw = String(row.getCell(4).value || '').trim();
+                        const glpRaw = String(valor('glp') || '').trim();
                         if (!glpRaw || !/GLP/i.test(glpRaw)) return;
 
                         const numGalpon = obtenerNumGalpon(glpRaw);
@@ -168,25 +219,29 @@ function numVal(v) {
 
                         const galponNombre = `Galp\u00f3n ${String(numGalpon).padStart(2, '0')}`;
                         const zona = numGalpon <= 9 ? 'Arias' : 'Castillo';
-                        const linea = String(row.getCell(3).value || '').trim();
-                        const avesActual = numVal(row.getCell(5).value) ?? 0;
-                        const edadSem = numVal(row.getCell(6).value);
-                        const postStd = numVal(row.getCell(7).value);
-                        const postSem = numVal(row.getCell(8).value);
-                        const difPost = numVal(row.getCell(9).value);
-                        const ventaEstado = String(row.getCell(10).value || '').trim();
-                        const muertos = numVal(row.getCell(11).value) ?? 0;
-                        const mortSemPct = numVal(row.getCell(12).value);
-                        const mortAcumPct = numVal(row.getCell(13).value);
-                        const mortStdPct = numVal(row.getCell(14).value);
-                        const graStd = numVal(row.getCell(15).value);
-                        const graSem = numVal(row.getCell(16).value);
-                        const convStd = numVal(row.getCell(17).value);
-                        const convReal = numVal(row.getCell(18).value);
-                        const pesoAve = numVal(row.getCell(19).value);
-                        const aguaMl = numVal(row.getCell(21).value);
-                        const pesoHuevoStd = numVal(row.getCell(22).value);
-                        const pesoHuevoReal = numVal(row.getCell(23).value);
+                        const linea = String(valor('linea') || '').trim();
+                        const avesActual = numVal(valor('avesActual')) ?? 0;
+                        const edadSem = numVal(valor('edadSem'));
+                        const postStd = numVal(valor('postStd'));
+                        const postSem = numVal(valor('postSem'));
+                        const difPost = numVal(valor('difPost')) ?? (postSem !== null && postStd !== null ? postSem - postStd : null);
+                        const ventaEstado = String(valor('ventaEstado') || '').trim();
+                        const muertos = numVal(valor('muertos')) ?? 0;
+                        const mortSemPct = numVal(valor('mortSemPct'));
+                        const mortAcumPct = numVal(valor('mortAcumPct'));
+                        const mortStdPct = numVal(valor('mortStdPct'));
+                        const graStd = numVal(valor('graStd'));
+                        const graSem = numVal(valor('graSem'));
+                        const convStd = numVal(valor('convStd'));
+                        const convReal = numVal(valor('convReal'));
+                        const pesoAve = numVal(valor('pesoAve'));
+                        const aguaMl = numVal(valor('aguaMl'));
+                        const pesoHuevoStd = numVal(valor('pesoHuevoStd'));
+                        const pesoHuevoReal = numVal(valor('pesoHuevoReal'));
+                        const masaHuevoStd = numVal(valor('masaHuevoStd'));
+                        const masaHuevoReal = numVal(valor('masaHuevoReal'));
+                        const huevosAveStd = numVal(valor('huevosAveStd'));
+                        const huevosAveReal = numVal(valor('huevosAveReal'));
 
                         const javasDiarias = (avesActual > 0 && postSem !== null)
                             ? (avesActual * (postSem / 100)) / 360
@@ -224,6 +279,10 @@ function numVal(v) {
                             aguaMl,
                             pesoHuevoStd,
                             pesoHuevoReal,
+                            masaHuevoStd,
+                            masaHuevoReal,
+                            huevosAveStd,
+                            huevosAveReal,
                             javasDiarias
                         });
                     });
@@ -298,6 +357,10 @@ function numVal(v) {
                             convReal: null,
                             aguaMl: null,
                             pesoHuevoReal: null,
+                            masaHuevoStd: null,
+                            masaHuevoReal: null,
+                            huevosAveStd: null,
+                            huevosAveReal: null,
                             javasDiarias: 0
                         });
                         continue;
@@ -374,6 +437,10 @@ function numVal(v) {
                         convReal: totalAves > 0 ? pond('convReal') : null,
                         aguaMl: totalAves > 0 ? pond('aguaMl') : null,
                         pesoHuevoReal: totalAves > 0 ? pond('pesoHuevoReal') : null,
+                        masaHuevoStd: totalAves > 0 ? pond('masaHuevoStd') : null,
+                        masaHuevoReal: totalAves > 0 ? pond('masaHuevoReal') : null,
+                        huevosAveStd: totalAves > 0 ? pond('huevosAveStd') : null,
+                        huevosAveReal: totalAves > 0 ? pond('huevosAveReal') : null,
                         javasDiarias: totalJavas
                     });
                 }
@@ -605,20 +672,55 @@ function numVal(v) {
             cargarProduccionCompartida();
         }
 
+        function filtrarSemanasPorMes(semanas, mes) {
+            if (!mes || mes === 'todos' || !/^\\d{4}-\\d{2}$/.test(mes)) return semanas;
+
+            const [anio, numeroMes] = mes.split('-').map(Number);
+            const inicioMes = `${mes}-01`;
+            const ultimoDia = new Date(anio, numeroMes, 0).getDate();
+            const finMes = `${mes}-${String(ultimoDia).padStart(2, '0')}`;
+
+            return semanas.filter(s =>
+                s.inicio && s.fin && s.inicio <= finMes && s.fin >= inicioMes
+            );
+        }
+
+        function poblarSelectorSemanasPorMes(mes) {
+            const selectSem = document.getElementById('filtro-semana');
+            if (!selectSem) return [];
+
+            const mesActual = mes || document.getElementById('filtro-mes')?.value || 'todos';
+            const semanas = PRODUCCION_DATA?.semanas || [];
+            const semanasVisibles = filtrarSemanasPorMes(semanas, mesActual);
+            const valorPrevio = selectSem.value;
+
+            const textoTodas = mesActual === 'todos'
+                ? 'Todas las semanas'
+                : 'Todas las semanas del mes';
+            selectSem.innerHTML = `<option value="todas">${textoTodas}</option>`;
+
+            [...semanasVisibles].reverse().forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.claveSem;
+                opt.textContent = formatearEtiquetaSemana(s, true);
+                selectSem.appendChild(opt);
+            });
+
+            selectSem.value = valorPrevio === 'todas' ||
+                semanasVisibles.some(s => s.claveSem === valorPrevio)
+                    ? valorPrevio
+                    : 'todas';
+
+            return semanasVisibles;
+        }
+
         function actualizarUIProduccionCargada() {
             const sems = PRODUCCION_DATA.semanas;
             const selectSem = document.getElementById('filtro-semana');
             const prevVal = selectSem.value;
+            const mesActual = document.getElementById('filtro-mes')?.value || 'todos';
+            const semanasVisibles = poblarSelectorSemanasPorMes(mesActual);
             const multiAnio = tieneMultiplesAniosProduccion(sems);
-
-            selectSem.innerHTML = '<option value="todas">Todas las semanas (S\u00e1b\u2013Vie)</option>';
-            [...sems].reverse().forEach((s, idx) => {
-                const opt = document.createElement('option');
-                opt.value = s.claveSem;
-                const etq = formatearEtiquetaSemana(s, multiAnio);
-                opt.textContent = `${etq} \u00b7 ${s.textoRango}${idx === 0 ? ' (\u00daltima)' : ''}`;
-                selectSem.appendChild(opt);
-            });
 
             if (sems.length > 0) {
                 const primera = formatearEtiquetaSemana(sems[0], multiAnio);
@@ -647,10 +749,12 @@ function numVal(v) {
                         : `Solo telemetr\u00eda clim\u00e1tica (${rangoStr}) \u00b7 Sube tu Excel para cruzar postura`;
                 }
 
-                if (prevVal && (prevVal === 'todas' || sems.some(s => s.claveSem === prevVal))) {
+                if (prevVal === 'todas' || semanasVisibles.some(s => s.claveSem === prevVal)) {
                     selectSem.value = prevVal;
                 } else {
-                    selectSem.value = sems[sems.length - 1].claveSem;
+                    selectSem.value = mesActual === 'todos' && semanasVisibles.length
+                        ? semanasVisibles[semanasVisibles.length - 1].claveSem
+                        : 'todas';
                 }
                 actualizarEtiquetaRangoActivo();
 
@@ -699,6 +803,7 @@ function numVal(v) {
                     document.getElementById('filtro-mes').value = 'todos';
                     poblarSelectorDias('todos', false);
                     document.getElementById('filtro-dia').value = 'todos';
+                    poblarSelectorSemanasPorMes('todos');
                 }
             }
             aplicarFiltros();

@@ -435,10 +435,26 @@ class TestMonitorClima(unittest.TestCase):
             i: {"num": i, "activo": True, "temp": 22.0, "hum": 65.0, "ext": 20.0, "exp": 23.0}
             for i in range(1, 15)
         }
+        diag14 = mm.validar_extraccion_bfn(parcial_14, min_galpones_esperados=15)
+        self.assertFalse(diag14["incompleta"])
+        self.assertTrue(diag14["lectura_parcial"])
+        self.assertEqual(diag14["minimo_aceptable"], 13)
+
+        parcial_13 = {
+            i: {"num": i, "activo": True, "temp": 22.0, "hum": 65.0, "ext": 20.0, "exp": 23.0}
+            for i in range(1, 14)
+        }
+        diag13 = mm.validar_extraccion_bfn(parcial_13, min_galpones_esperados=15)
+        self.assertFalse(diag13["incompleta"])
+        self.assertTrue(diag13["lectura_parcial"])
+
+        parcial_12 = {
+            i: {"num": i, "activo": True, "temp": 22.0, "hum": 65.0, "ext": 20.0, "exp": 23.0}
+            for i in range(1, 13)
+        }
         with self.assertRaises(mm.LecturaIncompletaError) as ctx:
-            mm.validar_extraccion_bfn(parcial_14, min_galpones_esperados=15)
-        self.assertIn("14/18", str(ctx.exception))
-        self.assertNotIn(15, parcial_14)
+            mm.validar_extraccion_bfn(parcial_12, min_galpones_esperados=15)
+        self.assertIn("12/13", str(ctx.exception))
 
         base_15 = {
             i: {"num": i, "activo": True, "temp": 22.0, "hum": 65.0, "ext": 20.0, "exp": 23.0}
@@ -446,6 +462,7 @@ class TestMonitorClima(unittest.TestCase):
         }
         diag = mm.validar_extraccion_bfn(base_15, min_galpones_esperados=15)
         self.assertFalse(diag["incompleta"])
+        self.assertFalse(diag["lectura_parcial"])
         self.assertEqual(diag["faltantes"], [16, 17, 18])
 
         with mock.patch.object(mm, "hay_internet", return_value=True), \
@@ -456,6 +473,55 @@ class TestMonitorClima(unittest.TestCase):
                 mm.procesar_ciclo()
             m_cache.assert_not_called()
             m_csv.assert_not_called()
+
+    def test_ciclo_sin_metricas_conserva_alerta_previa(self):
+        from unittest import mock
+
+        ahora = datetime(2026, 12, 14, 12, 0)
+        estado = {
+            "fecha": ahora.date().isoformat(),
+            "galpones": {
+                "8": {
+                    "nivel": "CRITICO",
+                    "max_temp": 29.0,
+                    "max_hum": 85.0,
+                    "max_exp": 30.0,
+                    "ultima_temp": 29.0,
+                    "ultima_hum": 85.0,
+                    "inicio_alerta": "2026-12-14T11:00:00",
+                    "ultimo_aviso_ts": "2026-12-14T11:00:00",
+                }
+            },
+            "tecnico": {},
+            "resumenes": [],
+        }
+        lectura_sin_metricas = {
+            8: {"num": 8, "temp": None, "hum": None, "exp": None, "ext": None}
+        }
+        primer_ciclo_original = mm.primer_ciclo
+        mm.primer_ciclo = False
+        try:
+            with mock.patch.object(mm, "ahora_lima", return_value=ahora), \
+                 mock.patch.object(mm, "hay_internet", return_value=True), \
+                 mock.patch.object(mm, "leer_tabla_survey", return_value=lectura_sin_metricas), \
+                 mock.patch.object(mm, "guardar_cache_lectura"), \
+                 mock.patch.object(mm, "guardar_historial_csv"), \
+                 mock.patch.object(mm, "actualizar_excel_mensual", return_value=True), \
+                 mock.patch.object(mm, "hacer_backup_diario"), \
+                 mock.patch.object(mm, "cargar_estado", return_value=estado), \
+                 mock.patch.object(mm, "verificar_caducidad_sesion"), \
+                 mock.patch.object(mm, "evaluar_salud_sensores", return_value=[]), \
+                 mock.patch.object(mm, "toca_resumen_programado", return_value=None), \
+                 mock.patch.object(mm, "guardar_estado") as guardar_estado, \
+                 mock.patch.object(mm, "enviar_telegram") as enviar_telegram:
+                mm.procesar_ciclo()
+
+            guardar_estado.assert_called_once()
+            self.assertEqual(estado["galpones"]["8"]["nivel"], "CRITICO")
+            self.assertEqual(estado["galpones"]["8"]["max_temp"], 29.0)
+            enviar_telegram.assert_not_called()
+        finally:
+            mm.primer_ciclo = primer_ciclo_original
 
     def test_frontend_clave_sem_multi_anio_y_sin_ambiguedad(self):
         import shutil

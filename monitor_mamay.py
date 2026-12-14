@@ -617,6 +617,8 @@ def validar_extraccion_bfn(galpones: dict, min_galpones_esperados: int | None = 
     """Valida integridad de la extraccion BFN e impide guardar lecturas parciales."""
     total_cfg = int(_CFG_GRANJA.get("total_galpones", 18))
     min_req = int(min_galpones_esperados if min_galpones_esperados is not None else _CFG_GRANJA.get("min_galpones_validos", 15))
+    tolerancia = max(0, int(_CFG_GRANJA.get("tolerancia_galpones_sin_metricas", 2)))
+    min_aceptable = max(1, min_req - tolerancia)
     if not galpones:
         raise LecturaIncompletaError("Extracción BigFarmNet vacía: 0 galpones leídos.")
 
@@ -633,18 +635,38 @@ def validar_extraccion_bfn(galpones: dict, min_galpones_esperados: int | None = 
     faltantes = sorted(esperados - set(galpones.keys()))
     faltantes_txt = ", ".join(f"G{n:02d}" for n in faltantes) or "ninguno"
 
-    if len(galpones) < min_req:
+    numeros_con_metricas = {
+        n for n, g in galpones.items()
+        if g.get("temp") is not None or g.get("hum") is not None
+    }
+    sin_metricas = sorted(set(galpones.keys()) - numeros_con_metricas)
+    sin_metricas_txt = ", ".join(f"G{n:02d}" for n in sin_metricas) or "ninguno"
+
+    if len(con_datos_validos) < min_aceptable:
         raise LecturaIncompletaError(
-            f"Extracción BigFarmNet incompleta: solo {len(galpones)}/{total_cfg} galpones leídos "
-            f"(mínimo requerido: {min_req}; faltan: {faltantes_txt}). "
-            "Se aborta el ciclo para evitar guardar lecturas parciales."
+            f"Extracci?n BigFarmNet insuficiente: {len(con_datos_validos)}/{min_aceptable} "
+            f"m?nimo operativo ({min_req} objetivo; tolerancia: {tolerancia}); "
+            f"filas detectadas: {len(galpones)}/{total_cfg}; "
+            f"sin m?tricas: {sin_metricas_txt}; sin fila BFN: {faltantes_txt}. "
+            "Se aborta el ciclo para evitar una captura demasiado incompleta."
         )
 
-    if faltantes:
+    if len(con_datos_validos) < min_req:
+        logging.warning(
+            "Extracci?n parcial tolerada: %d/%d galpones con m?tricas "
+            "(m?nimo operativo: %d; sin m?tricas: %s; sin fila BFN: %s).",
+            len(con_datos_validos), min_req, min_aceptable, sin_metricas_txt, faltantes_txt,
+        )
+
+    if (faltantes or sin_metricas) and len(con_datos_validos) >= min_req:
         logging.info(
-            "Extracción BigFarmNet válida: %d/%d galpones leídos (sin enlace BFN: %s).",
+            "Extracci\u00f3n v\u00e1lida: %d/%d galpones con m\u00e9tricas; "
+            "%d/%d filas detectadas (sin m\u00e9tricas: %s; sin fila BFN: %s).",
+            len(con_datos_validos),
+            total_cfg,
             len(galpones),
             total_cfg,
+            sin_metricas_txt,
             faltantes_txt,
         )
 
@@ -653,6 +675,8 @@ def validar_extraccion_bfn(galpones: dict, min_galpones_esperados: int | None = 
         "con_metricas": len(con_datos_validos),
         "faltantes": faltantes,
         "incompleta": False,
+        "lectura_parcial": len(con_datos_validos) < min_req,
+        "minimo_aceptable": min_aceptable,
     }
 
 
@@ -1104,6 +1128,9 @@ def procesar_ciclo(forzar_reporte=False):
             g = galpones[num]
             t_act, h_act, exp_act = g["temp"], g["hum"], g.get("exp")
             clave_g = str(num)
+            # La falta de metricas no demuestra que el galpon este normal.
+            if t_act is None and h_act is None and exp_act is None:
+                continue
             nivel_act, _ = clasificar_estado(t_act, h_act, exp_act)
 
             base_previo = {
