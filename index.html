@@ -156,7 +156,7 @@
                     <div id="wrap-filtro-semana" class="relative flex-1 sm:flex-initial sm:min-w-[215px]">
                         <select id="filtro-semana" onchange="alCambiarSemana()" aria-label="Seleccionar semana operativa"
                             class="w-full appearance-none bg-black/[0.04] dark:bg-apple-darkElevated border border-black/[0.04] dark:border-white/[0.06] rounded-xl pl-3 pr-7 py-1.5 text-xs font-medium text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-apple-orange outline-none cursor-pointer">
-                            <option value="todas">Todas las semanas (Sáb–Vie)</option>
+                            <option value="todas">Todas las semanas</option>
                         </select>
                         <svg class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-apple-grayText" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/>
@@ -560,6 +560,36 @@
                             </div>
                             <div class="h-64 sm:h-72 relative"><canvas id="chartMasaHuevo"></canvas></div>
                         </div>
+                    </div>
+                </section>
+
+                <section class="reveal apple-card rounded-[24px] bg-apple-lightCard dark:bg-apple-darkCard border border-black/[0.05] dark:border-white/[0.08] p-4 sm:p-6 space-y-4">
+                    <div>
+                        <h3 class="text-sm sm:text-[15px] font-semibold tracking-tight">Comparar semanas de producci?n</h3>
+                        <p class="text-[11px] text-apple-grayText mt-1">Marca dos o m?s semanas para comparar postura, huevos por ave y masa de huevo.</p>
+                    </div>
+                    <div id="comparador-semanas-checkboxes" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
+                    <p id="comparador-semanas-resumen" class="text-xs font-medium text-apple-grayText">Selecciona al menos dos semanas.</p>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-[900px] w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="border-b border-black/[0.08] dark:border-white/[0.08] text-[10px] uppercase tracking-wide text-apple-grayText">
+                                    <th class="py-2 px-2">Semana</th>
+                                    <th class="py-2 px-2 text-right">Postura real</th>
+                                    <th class="py-2 px-2 text-right">Est?ndar</th>
+                                    <th class="py-2 px-2 text-right">Dif. pp</th>
+                                    <th class="py-2 px-2 text-right">Huevos/ave real</th>
+                                    <th class="py-2 px-2 text-right">Est?ndar</th>
+                                    <th class="py-2 px-2 text-right">Dif.</th>
+                                    <th class="py-2 px-2 text-right">Masa real (g)</th>
+                                    <th class="py-2 px-2 text-right">Est?ndar</th>
+                                    <th class="py-2 px-2 text-right">Dif. (g)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="comparador-semanas-cuerpo">
+                                <tr><td colspan="10" class="py-4 text-center text-apple-grayText">Carga producci?n y selecciona semanas.</td></tr>
+                            </tbody>
+                        </table>
                     </div>
                 </section>
 
