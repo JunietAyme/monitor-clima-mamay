@@ -194,11 +194,6 @@ function numVal(v) {
                 for (const h of hojasCandidatas) {
                     const infoSem = obtenerRangoSemanaOperativa(h.numSem, h.anio);
                     const columnas = _mapearColumnasProduccionExcel(h.ws, h.headerRowIdx);
-                    const requeridas = ['masaHuevoStd', 'masaHuevoReal', 'huevosAveStd', 'huevosAveReal'];
-                    if (requeridas.some(campo => !columnas[campo])) {
-                        alert('La pestaña ' + h.sheetName + ' no incluye las columnas estándar y real de masa de huevo y huevos por ave alojada.');
-                        return;
-                    }
                     if (semanasMap.has(infoSem.claveSem)) {
                         alert(`Semana duplicada para el mismo a\u00f1o en el libro: ${infoSem.etiqueta} (${h.anio}) en pesta\u00f1a '${h.sheetName}'.`);
                         return;

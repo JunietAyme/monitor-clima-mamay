@@ -281,11 +281,6 @@ def procesar_excel_produccion(ruta_xlsx: Path, fecha_ref_iso: str | None = None)
             rows = h["rows"]
 
             columnas = _mapear_columnas_produccion(rows, header_idx)
-            requeridas = ("masaHuevoStd", "masaHuevoReal", "huevosAveStd", "huevosAveReal")
-            if any(not columnas.get(campo) for campo in requeridas):
-                raise ValueError(
-                    f"La pestaña '{h['sheet_name']}' no incluye columnas de masa de huevo y huevos por ave alojada (estándar/real)."
-                )
             for row in rows[header_idx + 1 :]:
                 def cell(campo: str):
                     col = columnas.get(campo)
