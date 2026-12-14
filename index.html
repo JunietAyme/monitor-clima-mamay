@@ -75,12 +75,12 @@
 
                 <!-- Exportar Excel -->
                 <button type="button" onclick="exportarExcelDashboard()" id="btn-exportar-excel"
-                    title="Exportar reporte Excel según filtros activos"
+                    title="Descargar informe Excel seg?n filtros activos" aria-label="Descargar informe Excel"
                     class="h-8 px-2.5 sm:px-3 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] sm:text-xs font-semibold text-emerald-700 dark:text-emerald-400 transition active:scale-95 flex items-center gap-1.5">
                     <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/>
                     </svg>
-                    <span class="hidden sm:inline">Excel</span>
+                    <span class="hidden sm:inline">Descargar Excel</span>
                 </button>
 
                 <!-- Tema -->
@@ -196,7 +196,7 @@
             <!-- Matriz completa de los 18 Galpones -->
             <div class="pt-3">
                 <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
-                    <span class="text-[11px] font-medium text-apple-grayText">Galpones (G16–G18 sin enlace BFN · clic para filtrar)</span>
+                    <span class="text-[11px] font-medium text-apple-grayText">Estado de la última captura · sin lectura no significa óptimo · clic para filtrar</span>
                     <span id="hint-modo" class="text-[11px] font-semibold text-apple-orangeLight dark:text-apple-orange tabular-nums">15 activos</span>
                 </div>
                 <div id="selector-galpones" class="grid gap-1.5" style="grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));"></div>
@@ -208,7 +208,7 @@
         <!-- ===================================================================== -->
         <div id="vista-clima" class="space-y-4 sm:space-y-5">
             <!-- 4 KPIs Climáticos -->
-            <section class="reveal grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <section class="reveal grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
                 <div class="apple-card rounded-[22px] bg-apple-lightCard dark:bg-apple-darkCard border border-black/[0.05] dark:border-white/[0.08] p-4 sm:p-5">
                     <div class="flex items-center justify-between">
                         <span class="text-[11px] sm:text-xs font-medium text-apple-grayText">Estado Climático</span>
@@ -244,6 +244,15 @@
                     <div id="kpi-hum-prom" class="text-2xl sm:text-3xl font-semibold tracking-tight mt-1.5 tabular-nums">0%</div>
                     <p id="kpi-hum-pico" class="text-[11px] text-apple-grayText mt-1 truncate">Máx. --%</p>
                 </div>
+
+                <div class="apple-card rounded-[22px] bg-apple-lightCard dark:bg-apple-darkCard border border-black/[0.05] dark:border-white/[0.08] p-4 sm:p-5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] sm:text-xs font-medium text-apple-grayText">Cobertura de telemetría</span>
+                        <span id="kpi-cobertura-punto" class="w-2 h-2 rounded-full bg-zinc-400"></span>
+                    </div>
+                    <div id="kpi-cobertura" class="text-xl sm:text-2xl font-semibold tracking-tight mt-1.5 tabular-nums">-- / 15</div>
+                    <p id="kpi-cobertura-detalle" class="text-[11px] text-apple-grayText mt-1 truncate" title="">Esperando lecturas</p>
+                </div>
             </section>
 
             <!-- Vista Resumida por Galpón -->
@@ -257,7 +266,7 @@
                         <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-apple-green"></span> Óptimo</span>
                         <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-apple-orange"></span> Preventivo</span>
                         <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-apple-red"></span> Crítico</span>
-                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-zinc-500"></span> Sin enlace</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-zinc-500"></span> Sin lectura</span>
                     </div>
                 </div>
 
@@ -527,6 +536,29 @@
                             <div class="h-64 sm:h-72 relative">
                                 <canvas id="chartCruceAgua"></canvas>
                             </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="reveal space-y-3">
+                    <div class="px-1">
+                        <h3 class="text-sm sm:text-[15px] font-semibold tracking-tight">Indicadores de producción del Excel</h3>
+                        <p class="text-[11px] sm:text-xs text-apple-grayText">Promedio simple de lotes activos seleccionados con dato disponible; coincide con el promedio de la fila TOTAL del libro.</p>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+                        <div class="apple-card rounded-[24px] bg-apple-lightCard dark:bg-apple-darkCard border border-black/[0.05] dark:border-white/[0.08] p-4 sm:p-6">
+                            <div class="mb-3">
+                                <h4 class="text-sm font-semibold tracking-tight">Huevos por ave alojada</h4>
+                                <p class="text-[11px] text-apple-grayText mt-0.5">Comparación del valor estándar y real por semana</p>
+                            </div>
+                            <div class="h-64 sm:h-72 relative"><canvas id="chartHuevosAve"></canvas></div>
+                        </div>
+                        <div class="apple-card rounded-[24px] bg-apple-lightCard dark:bg-apple-darkCard border border-black/[0.05] dark:border-white/[0.08] p-4 sm:p-6">
+                            <div class="mb-3">
+                                <h4 class="text-sm font-semibold tracking-tight">Masa de huevo</h4>
+                                <p class="text-[11px] text-apple-grayText mt-0.5">Estándar vs. real por semana (g)</p>
+                            </div>
+                            <div class="h-64 sm:h-72 relative"><canvas id="chartMasaHuevo"></canvas></div>
                         </div>
                     </div>
                 </section>

@@ -15,6 +15,8 @@ let UMBRAL_TEMP_PREV = 26.5;
         let chartModalInstance = null;
         let chartCrucePosturaInst = null;
         let chartCruceAguaInst = null;
+        let chartHuevosAveInst = null;
+        let chartMasaHuevoInst = null;
 
         let galponesConDatos = new Set();
         let galponesEnLinea = new Set();
