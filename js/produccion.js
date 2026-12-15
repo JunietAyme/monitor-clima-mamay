@@ -203,6 +203,10 @@ function numVal(v) {
                 for (const h of hojasCandidatas) {
                     const infoSem = obtenerRangoSemanaOperativa(h.numSem, h.anio);
                     const columnas = _mapearColumnasProduccionExcel(h.ws, h.headerRowIdx);
+                    const pesoAveStdResumenRaw = columnas.pesoAveStd
+                        ? h.ws.getRow(24).getCell(columnas.pesoAveStd).value
+                        : null;
+                    const pesoAveStdResumen = numVal(pesoAveStdResumenRaw?.result ?? pesoAveStdResumenRaw);
                     if (semanasMap.has(infoSem.claveSem)) {
                         alert(`Semana duplicada para el mismo a\u00f1o en el libro: ${infoSem.etiqueta} (${h.anio}) en pesta\u00f1a '${h.sheetName}'.`);
                         return;
@@ -239,7 +243,7 @@ function numVal(v) {
                         const convStd = numVal(valor('convStd'));
                         const convReal = numVal(valor('convReal'));
                         const pesoAveReal = numVal(valor('pesoAveReal')) ?? numVal(valor('pesoAve'));
-                        const pesoAveStd = numVal(valor('pesoAveStd'));
+                        const pesoAveStd = numVal(valor('pesoAveStd')) ?? pesoAveStdResumen;
                         const pesoAve = pesoAveReal;
                         const aguaMl = numVal(valor('aguaMl'));
                         const pesoHuevoStd = numVal(valor('pesoHuevoStd'));
