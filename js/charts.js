@@ -672,13 +672,14 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
             const galpones = new Set(CATALOGO_GALPONES
                 .filter(g => galponesActivos.has(g))
                 .map(g => Number(obtenerNumGalpon(g))));
-            const promedio = (sem, campo) => {
+            const promedio = (sem, campo, soloPositivos = false) => {
                 const valores = lotes
                     .filter(l => obtenerClaveSem(l) === obtenerClaveSem(sem)
                         && galpones.has(Number(l.numGalpon))
                         && Number(l.avesActual) > 0
                         && l[campo] !== null && l[campo] !== undefined
-                        && Number.isFinite(Number(l[campo])))
+                        && Number.isFinite(Number(l[campo]))
+                        && (!soloPositivos || Number(l[campo]) > 0))
                     .map(l => Number(l[campo]));
                 return valores.length ? valores.reduce((a, b) => a + b, 0) / valores.length : null;
             };
@@ -699,8 +700,8 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 mortalidadStd: promedio(sem, 'mortStdPct'),
                 pesoReal: promedio(sem, 'pesoAveReal'),
                 pesoStd: promedio(sem, 'pesoAveStd'),
-                conversionReal: promedio(sem, 'convSem'),
-                conversionStd: promedio(sem, 'convStd')
+                conversionReal: promedio(sem, 'convReal'),
+                conversionStd: promedio(sem, 'convStd', true)
             }));
 
 
