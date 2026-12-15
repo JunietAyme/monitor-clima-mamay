@@ -90,8 +90,8 @@ function numVal(v) {
                 mortSemPct: find((h,g) => (h.includes('MUERTO') || g.includes('MORTALIDAD')) && (h.includes('%') || h.includes('SEM')) && !h.includes('ACUM') && !h.includes('STD')) || 12,
                 mortAcumPct: mortAcumCol,
                 mortStdPct: mortStdCol,
-                graStd: find((h,g) => (g.includes('ALIMENT') || h.includes('GRA')) && h.includes('GRA') && h.includes('STD')) || 15,
-                graSem: find((h,g) => (g.includes('ALIMENT') || h.includes('GRA')) && h.includes('GRA') && h.includes('SEM')) || 16,
+                graStd: find((h,g) => (g.includes('ALIMENT') || h.includes('GRA')) && h.includes('GRA') && h.includes('STD')) || 13,
+                graSem: find((h,g) => (g.includes('ALIMENT') || h.includes('GRA')) && h.includes('GRA') && h.includes('SEM')) || 14,
                 convStd: find((h,g,t) => t.includes('CONVERSION') && h.includes('STD')) || 15,
                 convReal: find((h,g,t) => t.includes('CONVERSION') && h.includes('REAL')) || 16,
                 pesoAveStd: pesoAveStdCol,
@@ -211,11 +211,15 @@ function numVal(v) {
                     const pesoHuevoRealResumenRaw = h.ws.getRow(24).getCell(columnas.pesoHuevoReal).value;
                     const pesoHuevoStdResumen = numVal(pesoHuevoStdResumenRaw?.result ?? pesoHuevoStdResumenRaw);
                     const pesoHuevoRealResumen = numVal(pesoHuevoRealResumenRaw?.result ?? pesoHuevoRealResumenRaw);
+                    const consumoAlimentoStdRaw = h.ws.getRow(24).getCell(columnas.graStd).value;
+                    const consumoAlimentoRealRaw = h.ws.getRow(24).getCell(columnas.graSem).value;
+                    const consumoAlimentoStdResumen = numVal(consumoAlimentoStdRaw?.result ?? consumoAlimentoStdRaw);
+                    const consumoAlimentoRealResumen = numVal(consumoAlimentoRealRaw?.result ?? consumoAlimentoRealRaw);
                     if (semanasMap.has(infoSem.claveSem)) {
                         alert(`Semana duplicada para el mismo a\u00f1o en el libro: ${infoSem.etiqueta} (${h.anio}) en pesta\u00f1a '${h.sheetName}'.`);
                         return;
                     }
-                    semanasMap.set(infoSem.claveSem, { ...infoSem, pesoHuevoStdResumen, pesoHuevoRealResumen });
+                    semanasMap.set(infoSem.claveSem, { ...infoSem, pesoHuevoStdResumen, pesoHuevoRealResumen, consumoAlimentoStdResumen, consumoAlimentoRealResumen });
 
                     h.ws.eachRow((row, rowNumber) => {
                         if (rowNumber <= h.headerRowIdx) return;

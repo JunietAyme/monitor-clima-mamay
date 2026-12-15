@@ -576,17 +576,17 @@
                 <section class="reveal apple-card rounded-[24px] bg-apple-lightCard dark:bg-apple-darkCard border border-black/[0.05] dark:border-white/[0.08] p-4 sm:p-6 space-y-4">
                     <div class="flex w-full flex-wrap items-start justify-between gap-3">
                         <div class="min-w-0">
-                            <h3 class="text-sm sm:text-[15px] font-semibold tracking-tight">Comparar semanas de producci?n</h3>
-                            <p class="text-[11px] text-apple-grayText mt-1">Marca dos o m?s semanas para comparar postura, huevos por ave y masa de huevo.</p>
+                            <h3 class="text-sm sm:text-[15px] font-semibold tracking-tight">COMPARAR SEMANAS DE PRODUCCIÓN</h3>
+                            <p class="text-[11px] text-apple-grayText mt-1">MARCA DOS O MÁS SEMANAS PARA COMPARAR POSTURA, HUEVOS POR AVE Y MASA DE HUEVO.</p>
                         </div>
                         <details id="selector-comparador-semanas" class="hidden relative ml-auto shrink-0">
                         <summary class="flex cursor-pointer select-none items-center gap-2 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-black/[0.04] dark:bg-apple-darkElevated px-3 py-2 text-xs font-medium text-zinc-900 dark:text-zinc-100">
                         <svg aria-hidden="true" class="h-4 w-4 text-apple-orange" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h16"/><circle cx="17" cy="12" r="2"/></svg>
-                        <span>Comparar semanas</span>
+                        <span>COMPARAR SEMANAS</span>
                         <svg aria-hidden="true" class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
                         </summary>
                         <div class="absolute right-0 top-full z-50 mt-1 w-[min(90vw,320px)] max-h-80 overflow-y-auto rounded-2xl border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-apple-darkCard p-3 shadow-xl">
-                        <p class="mb-2 text-xs text-apple-grayText">Marca dos o m?s semanas para compararlas.</p>
+                        <p class="mb-2 text-xs text-apple-grayText">MARCA DOS O MÁS SEMANAS PARA COMPARARLAS.</p>
                         <div id="comparador-semanas-checkboxes" class="grid grid-cols-1 gap-1"></div>
                         </div>
                         </details>
@@ -594,32 +594,36 @@
 <p id="comparador-semanas-resumen" class="hidden"></p>
                     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
-                            <h4 class="text-xs font-semibold mb-2">Postura: real vs. est?ndar</h4>
+                            <h4 class="text-xs font-semibold mb-2">POSTURA: REAL VS. ESTÁNDAR</h4>
                             <div class="h-56 relative"><canvas id="comparador-chart-postura"></canvas></div>
                         </div>
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
-                            <h4 class="text-xs font-semibold mb-2">Huevos por ave: real vs. est?ndar</h4>
+                            <h4 class="text-xs font-semibold mb-2">HUEVOS POR AVE: REAL VS. ESTÁNDAR</h4>
                             <div class="h-56 relative"><canvas id="comparador-chart-huevos"></canvas></div>
                         </div>
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
-                            <h4 class="text-xs font-semibold mb-2">Masa de huevo: real vs. est?ndar</h4>
+                            <h4 class="text-xs font-semibold mb-2">MASA DE HUEVO: REAL VS. ESTÁNDAR</h4>
                             <div class="h-56 relative"><canvas id="comparador-chart-masa"></canvas></div>
                         </div>
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
-                            <h4 class="text-xs font-semibold mb-2">Mortalidad acumulada: real vs. est?ndar</h4>
+                            <h4 class="text-xs font-semibold mb-2">MORTALIDAD ACUMULADA: REAL VS. ESTÁNDAR</h4>
                             <div class="h-56 relative"><canvas id="comparador-chart-mortalidad"></canvas></div>
                         </div>
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
-                            <h4 class="text-xs font-semibold mb-2">Peso del ave: real vs. est?ndar</h4>
+                            <h4 class="text-xs font-semibold mb-2">PESO DEL AVE: REAL VS. ESTÁNDAR</h4>
                             <div class="h-56 relative"><canvas id="comparador-chart-peso"></canvas></div>
                         </div>
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
-                            <h4 class="text-xs font-semibold mb-2">Conversi?n alimenticia: real vs. est?ndar</h4>
+                            <h4 class="text-xs font-semibold mb-2">CONVERSIÓN ALIMENTICIA: REAL VS. ESTÁNDAR</h4>
                             <div class="h-56 relative"><canvas id="comparador-chart-conversion"></canvas></div>
                         </div>
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
-                            <h4 class="text-xs font-semibold mb-2">Peso del huevo: real vs. est?ndar</h4>
+                            <h4 class="text-xs font-semibold mb-2">PESO DEL HUEVO: REAL VS. ESTÁNDAR</h4>
                             <div class="h-56 relative"><canvas id="comparador-chart-peso-huevo"></canvas></div>
+                        </div>
+                        <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
+                            <h4 class="text-xs font-semibold mb-2">CONSUMO DE ALIMENTO: REAL VS. ESTÁNDAR</h4>
+                            <div class="h-56 relative"><canvas id="comparador-chart-alimento"></canvas></div>
                         </div>
                     </div>
                     <div class="overflow-x-auto">
