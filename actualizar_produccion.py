@@ -290,6 +290,14 @@ def procesar_excel_produccion(ruta_xlsx: Path, fecha_ref_iso: str | None = None)
             rows = h["rows"]
 
             columnas = _mapear_columnas_produccion(rows, header_idx)
+            peso_ave_std_semana = None
+            col_peso_ave_std = columnas.get("pesoAveStd")
+            if col_peso_ave_std and len(rows) >= 24:
+                fila_resumen = rows[23]
+                pos_peso_std = col_peso_ave_std - 1
+                if 0 <= pos_peso_std < len(fila_resumen):
+                    peso_ave_std_semana = num_val(fila_resumen[pos_peso_std])
+
             for row in rows[header_idx + 1 :]:
                 def cell(campo: str):
                     col = columnas.get(campo)
@@ -329,6 +337,8 @@ def procesar_excel_produccion(ruta_xlsx: Path, fecha_ref_iso: str | None = None)
                 conv_real = num_val(cell("convReal"))
                 peso_ave = num_val(cell("pesoAveReal"))
                 peso_ave_std = num_val(cell("pesoAveStd"))
+                if peso_ave_std is None:
+                    peso_ave_std = peso_ave_std_semana
                 agua_ml = num_val(cell("aguaMl"))
                 peso_huevo_std = num_val(cell("pesoHuevoStd"))
                 peso_huevo_real = num_val(cell("pesoHuevoReal"))
