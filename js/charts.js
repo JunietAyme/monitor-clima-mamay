@@ -622,7 +622,9 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
             const lista = document.getElementById('comparador-semanas-checkboxes');
             const resumen = document.getElementById('comparador-semanas-resumen');
             const cuerpo = document.getElementById('comparador-semanas-cuerpo');
-            if (!lista || !resumen || !cuerpo) return;
+            const muertesHead = document.getElementById('comparador-muertes-head');
+            const muertesBody = document.getElementById('comparador-muertes-body');
+            if (!lista || !resumen || !cuerpo || !muertesHead || !muertesBody) return;
             window.__comparadorSemanalCharts = window.__comparadorSemanalCharts || {};
             Object.values(window.__comparadorSemanalCharts).forEach(chart => chart.destroy());
             window.__comparadorSemanalCharts = {};
@@ -660,7 +662,9 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 resumen.textContent = semanas.length
                     ? 'Marca al menos dos semanas para ver sus diferencias.'
                     : 'Carga un Excel de producci?n para comparar semanas.';
-                cuerpo.innerHTML = '<tr><td colspan="10" class="py-4 text-center text-apple-grayText">Selecciona al menos dos semanas.</td></tr>';
+                cuerpo.innerHTML = '<tr><td colspan="19" class="py-4 text-center text-apple-grayText">Selecciona al menos dos semanas.</td></tr>';
+                muertesHead.innerHTML = '<th class="py-2 px-2">Galp?n</th>';
+                muertesBody.innerHTML = '<tr><td colspan="2" class="py-3 px-2 text-center text-apple-grayText">Selecciona al menos dos semanas.</td></tr>';
                 return;
             }
 
@@ -691,10 +695,10 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 huevosStd: promedio(sem, 'huevosAveStd'),
                 masaReal: promedio(sem, 'masaHuevoReal'),
                 masaStd: promedio(sem, 'masaHuevoStd'),
-                mortalidadReal: promedio(sem, 'mortSemPct'),
+                mortalidadReal: promedio(sem, 'mortAcumPct'),
                 mortalidadStd: promedio(sem, 'mortStdPct'),
-                pesoReal: promedio(sem, 'graSem'),
-                pesoStd: promedio(sem, 'graStd'),
+                pesoReal: promedio(sem, 'pesoAveReal'),
+                pesoStd: promedio(sem, 'pesoAveStd'),
                 conversionReal: promedio(sem, 'convSem'),
                 conversionStd: promedio(sem, 'convStd')
             }));
@@ -852,6 +856,53 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     <td class="py-2.5 px-2 text-right">${difConversion === null ? '?' : fmt(difConversion, 3)}</td>
                 </tr>`;
             }).join('');
+
+            const numsGalpones = [...galpones].sort((a, b) => a - b);
+            muertesHead.innerHTML =
+                '<th class="py-2 px-2">Galp?n</th>' +
+                elegidas.map(sem => `<th class="py-2 px-3 text-right whitespace-nowrap">${formatearEtiquetaSemana(sem, true)}</th>`).join('') +
+                '<th class="py-2 px-3 text-right">Total</th>';
+
+            const muertesPorGalpon = numsGalpones.map(num => {
+                const etiquetaGalpon = CATALOGO_GALPONES.find(g => Number(obtenerNumGalpon(g)) === num) || `G${String(num).padStart(2, '0')}`;
+                const valores = elegidas.map(sem => {
+                    const registros = lotes.filter(l =>
+                        obtenerClaveSem(l) === obtenerClaveSem(sem) &&
+                        Number(l.numGalpon) === num
+                    );
+                    if (!registros.length) return null;
+                    return registros.reduce((suma, l) => {
+                        const muertos = Number(l.muertos);
+                        return suma + (Number.isFinite(muertos) ? muertos : 0);
+                    }, 0);
+                });
+                const disponibles = valores.filter(v => v !== null);
+                return {
+                    etiquetaGalpon,
+                    valores,
+                    total: disponibles.length ? disponibles.reduce((a, b) => a + b, 0) : null
+                };
+            });
+
+            const totalesSemana = elegidas.map((sem, indice) => {
+                const disponibles = muertesPorGalpon
+                    .map(g => g.valores[indice])
+                    .filter(v => v !== null);
+                return disponibles.length ? disponibles.reduce((a, b) => a + b, 0) : null;
+            });
+
+            muertesBody.innerHTML =
+                muertesPorGalpon.map(g => `<tr class="border-b border-black/[0.05] dark:border-white/[0.06]">
+                    <td class="py-2 px-2 font-medium whitespace-nowrap">${g.etiquetaGalpon}</td>
+                    ${g.valores.map(v => `<td class="py-2 px-3 text-right">${v === null ? '?' : fmt(v, 0)}</td>`).join('')}
+                    <td class="py-2 px-3 text-right font-semibold">${g.total === null ? '?' : fmt(g.total, 0)}</td>
+                </tr>`).join('') +
+                `<tr class="font-semibold bg-black/[0.03] dark:bg-white/[0.04]">
+                    <td class="py-2 px-2">Total semanal</td>
+                    ${totalesSemana.map(v => `<td class="py-2 px-3 text-right">${v === null ? '?' : fmt(v, 0)}</td>`).join('')}
+                    <td class="py-2 px-3 text-right">${totalesSemana.some(v => v !== null) ? fmt(totalesSemana.filter(v => v !== null).reduce((a, b) => a + b, 0), 0) : '?'}</td>
+                </tr>`;
+
         }
 
         function renderizarGraficosProduccionExcel() {

@@ -56,6 +56,13 @@ def _mapear_columnas_produccion(rows: list[tuple], header_idx: int) -> dict[str,
     def find(pred):
         return next((e["col"] for e in entradas if pred(e["h"], e["g"], e["t"])), None)
 
+    mort_acum_col = find(lambda h,g,t: "ACUM" in h) or 13
+    mort_std_col = next(
+        (e["col"] for e in entradas
+         if e["col"] == mort_acum_col + 1 and "STD" in e["h"]),
+        None
+    ) or (mort_acum_col + 1)
+
     return {
         "fase": find(lambda h,g,t: "FASE" in h) or 2,
         "linea": find(lambda h,g,t: "LINEA" in h) or 3,
@@ -67,13 +74,15 @@ def _mapear_columnas_produccion(rows: list[tuple], header_idx: int) -> dict[str,
         "difPost": find(lambda h,g,t: h == "DIF" or "DIFERENCIA" in h),
         "ventaEstado": find(lambda h,g,t: h == "VENTA" or "ESTADO VENTA" in h),
         "muertos": find(lambda h,g,t: "MUERTOS" in h) or 11,
-        "mortSemPct": find(lambda h,g,t: "MORTALIDAD" in g and ("%" in h or "SEM" in h) and "ACUM" not in h and "STD" not in h) or 12,
-        "mortAcumPct": find(lambda h,g,t: "MORTALIDAD" in g and "ACUM" in h) or 13,
-        "mortStdPct": find(lambda h,g,t: "MORTALIDAD" in g and "STD" in h) or 14,
+        "mortSemPct": find(lambda h,g,t: "MUERTO" in h and ("%" in h or "SEM" in h) and "ACUM" not in h and "STD" not in h) or 12,
+        "mortAcumPct": mort_acum_col,
+        "mortStdPct": mort_std_col,
         "graStd": find(lambda h,g,t: ("ALIMENT" in g or "GRA" in h) and "GRA" in h and "STD" in h) or 15,
         "graSem": find(lambda h,g,t: ("ALIMENT" in g or "GRA" in h) and "GRA" in h and "SEM" in h) or 16,
         "convStd": find(lambda h,g,t: "CONVERSION" in t and "STD" in h) or 17,
         "convReal": find(lambda h,g,t: "CONVERSION" in t and "REAL" in h) or 18,
+        "pesoAveStd": find(lambda h,g,t: "PESO AVE" in t and "STD" in h),
+        "pesoAveReal": find(lambda h,g,t: "PESO AVE" in t and ("GR" in h or "REAL" in h)) or find(lambda h,g,t: "PESO AVE" in t) or 19,
         "pesoAve": find(lambda h,g,t: "PESO AVE" in t and ("GR" in h or "REAL" in h)) or find(lambda h,g,t: "PESO AVE" in t) or 19,
         "aguaMl": find(lambda h,g,t: "AGUA" in t) or 21,
         "pesoHuevoStd": find(lambda h,g,t: "PESO HUEVO" in g and "STD" in h) or 22,
@@ -318,7 +327,8 @@ def procesar_excel_produccion(ruta_xlsx: Path, fecha_ref_iso: str | None = None)
                 gra_sem = num_val(cell("graSem"))
                 conv_std = num_val(cell("convStd"))
                 conv_real = num_val(cell("convReal"))
-                peso_ave = num_val(cell("pesoAve"))
+                peso_ave = num_val(cell("pesoAveReal"))
+                peso_ave_std = num_val(cell("pesoAveStd"))
                 agua_ml = num_val(cell("aguaMl"))
                 peso_huevo_std = num_val(cell("pesoHuevoStd"))
                 peso_huevo_real = num_val(cell("pesoHuevoReal"))
@@ -362,6 +372,8 @@ def procesar_excel_produccion(ruta_xlsx: Path, fecha_ref_iso: str | None = None)
                     "convStd": conv_std,
                     "convReal": conv_real,
                     "pesoAve": peso_ave,
+                    "pesoAveReal": peso_ave,
+                    "pesoAveStd": peso_ave_std,
                     "aguaMl": agua_ml,
                     "pesoHuevoStd": peso_huevo_std,
                     "pesoHuevoReal": peso_huevo_real,
