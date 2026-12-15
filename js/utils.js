@@ -52,7 +52,7 @@ let UMBRAL_TEMP_PREV = 26.5;
         }
 
         function limpiarNombreGalpon(g) {
-            return String(g || '').replace(/GalpÃ³n/g, 'Galpón');
+            return String(g || '').replace(/Galp\u00c3\u00b3n/g, 'Galpón');
         }
 
         function obtenerNumGalpon(g) {
