@@ -284,6 +284,10 @@ let UMBRAL_TEMP_PREV = 26.5;
             const divClima = document.getElementById('vista-clima');
             const divCruce = document.getElementById('vista-cruce');
             const controlesTiempoClima = document.getElementById('controles-tiempo-clima');
+            const selectorComparador = document.getElementById('selector-comparador-semanas');
+            if (selectorComparador) {
+                selectorComparador.classList.toggle('hidden', vista !== 'cruce');
+            }
 
             if (vista === 'clima') {
                 tabClima.className = 'py-2 px-3.5 rounded-xl text-xs font-semibold transition-all text-center bg-white dark:bg-[#3A3A3C] text-zinc-900 dark:text-white shadow-sm';
