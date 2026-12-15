@@ -504,7 +504,7 @@
                 </div>
 
                 <!-- Gráficos de Líneas Limpios (Preferencia de Supervisora) -->
-                <section class="reveal space-y-3">
+                <section class="hidden reveal space-y-3">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
                         <div>
                             <h3 class="text-sm sm:text-[15px] font-semibold tracking-tight">Curvas Comparativas (Vista en Líneas)</h3>
@@ -550,7 +550,7 @@
                     </div>
                 </section>
 
-                <section class="reveal space-y-3">
+                <section class="hidden reveal space-y-3">
                     <div class="px-1">
                         <h3 class="text-sm sm:text-[15px] font-semibold tracking-tight">Indicadores de producción del Excel</h3>
                         <p class="text-[11px] sm:text-xs text-apple-grayText">Promedio simple de lotes activos seleccionados con dato disponible; coincide con el promedio de la fila TOTAL del libro.</p>
@@ -617,6 +617,10 @@
                             <h4 class="text-xs font-semibold mb-2">Conversi?n alimenticia: real vs. est?ndar</h4>
                             <div class="h-56 relative"><canvas id="comparador-chart-conversion"></canvas></div>
                         </div>
+                        <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
+                            <h4 class="text-xs font-semibold mb-2">Peso del huevo: real vs. est?ndar</h4>
+                            <div class="h-56 relative"><canvas id="comparador-chart-peso-huevo"></canvas></div>
+                        </div>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="min-w-[1600px] w-full text-left border-collapse text-xs">
@@ -667,7 +671,7 @@
                 </section>
 
                 <!-- Tabla Consolidada Clima × Producción -->
-                <section class="reveal apple-card rounded-[24px] bg-apple-lightCard dark:bg-apple-darkCard border border-black/[0.05] dark:border-white/[0.08] overflow-hidden">
+                <section class="hidden reveal apple-card rounded-[24px] bg-apple-lightCard dark:bg-apple-darkCard border border-black/[0.05] dark:border-white/[0.08] overflow-hidden">
                     <div class="px-4 sm:px-6 py-4 border-b border-black/[0.05] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h3 class="text-sm sm:text-[15px] font-semibold tracking-tight">Matriz Consolidada por Galpón</h3>

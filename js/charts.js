@@ -700,7 +700,9 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 pesoReal: promedio(sem, 'pesoAveReal'),
                 pesoStd: promedio(sem, 'pesoAveStd'),
                 conversionReal: promedio(sem, 'convReal'),
-                conversionStd: promedio(sem, 'convStd', true)
+                conversionStd: promedio(sem, 'convStd', true),
+                pesoHuevoReal: sem.pesoHuevoRealResumen ?? null,
+                pesoHuevoStd: sem.pesoHuevoStdResumen ?? null
             }));
 
 
@@ -753,6 +755,14 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     eje: 'Conversi?n alimenticia',
                     decimales: 3,
                     color: '#FFD60A'
+                },
+                {
+                    id: 'comparador-chart-peso-huevo',
+                    real: 'pesoHuevoReal',
+                    std: 'pesoHuevoStd',
+                    eje: 'Peso del huevo (g)',
+                    decimales: 2,
+                    color: '#30D158'
                 }
             ];
 
