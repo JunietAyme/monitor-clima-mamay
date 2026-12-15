@@ -610,7 +610,6 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     <td class="py-3 px-3 text-right font-mono tabular-nums">${f.tempProm !== null ? f.tempProm.toFixed(1) + '°' : '—'}</td>
                     <td class="py-3 px-3 text-right font-mono tabular-nums ${claseTMax}">${f.tempMax !== null ? f.tempMax.toFixed(1) + '°' : '—'}</td>
                     <td class="py-3 px-3 text-right font-mono text-apple-grayText tabular-nums">${f.humProm !== null ? Math.round(f.humProm) + '%' : '—'}</td>
-                    <td class="py-3 px-4 text-right font-mono tabular-nums ${f.horasCrit > 0 ? 'text-apple-red font-semibold' : (f.horasPrev > 0 ? 'text-apple-orange' : 'text-apple-grayText')}">${f.horasMonitoreadas > 0 ? `${f.horasCrit}h ≥${UMBRAL_TEMP_CRIT}° · ${f.horasPrev}h ≥${UMBRAL_TEMP_PREV}°` : '—'}</td>
                 `;
                 tbody.appendChild(tr);
             });
