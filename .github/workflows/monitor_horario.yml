@@ -97,6 +97,17 @@ jobs:
                 push_ok=true
                 break
               fi
+
+              # Limpia un rebase incompleto antes de reintentar.
+              git rebase --abort >/dev/null 2>&1 || true
+
+              # Si chocaron archivos generados por la captura, prioriza esta captura.
+              if git pull --rebase -X theirs origin main && git push origin main; then
+                push_ok=true
+                break
+              fi
+
+              git rebase --abort >/dev/null 2>&1 || true
               echo "::warning::Reintentando push a main ($i/3)..."
               sleep 5
             done
