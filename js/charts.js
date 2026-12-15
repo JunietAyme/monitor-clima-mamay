@@ -702,7 +702,9 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 conversionReal: promedio(sem, 'convReal'),
                 conversionStd: promedio(sem, 'convStd', true),
                 pesoHuevoReal: sem.pesoHuevoRealResumen ?? null,
-                pesoHuevoStd: sem.pesoHuevoStdResumen ?? null
+                pesoHuevoStd: sem.pesoHuevoStdResumen ?? null,
+                consumoAlimentoReal: sem.consumoAlimentoRealResumen ?? null,
+                consumoAlimentoStd: sem.consumoAlimentoStdResumen ?? null
             }));
 
 
@@ -712,7 +714,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     id: 'comparador-chart-postura',
                     real: 'posturaReal',
                     std: 'posturaStd',
-                    eje: 'Postura (%)',
+                    eje: 'POSTURA (%)',
                     decimales: 1,
                     color: '#FF9F0A'
                 },
@@ -720,7 +722,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     id: 'comparador-chart-huevos',
                     real: 'huevosReal',
                     std: 'huevosStd',
-                    eje: 'Huevos por ave alojada',
+                    eje: 'HUEVOS POR AVE ALOJADA',
                     decimales: 1,
                     color: '#0A84FF'
                 },
@@ -728,7 +730,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     id: 'comparador-chart-masa',
                     real: 'masaReal',
                     std: 'masaStd',
-                    eje: 'Masa de huevo (g)',
+                    eje: 'MASA DE HUEVO (G)',
                     decimales: 2,
                     color: '#BF5AF2'
                 },
@@ -736,7 +738,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     id: 'comparador-chart-mortalidad',
                     real: 'mortalidadReal',
                     std: 'mortalidadStd',
-                    eje: 'Mortalidad semanal (%)',
+                    eje: 'MORTALIDAD SEMANAL (%)',
                     decimales: 2,
                     color: '#FF453A'
                 },
@@ -744,7 +746,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     id: 'comparador-chart-peso',
                     real: 'pesoReal',
                     std: 'pesoStd',
-                    eje: 'Peso del ave (g)',
+                    eje: 'PESO DEL AVE (G)',
                     decimales: 0,
                     color: '#64D2FF'
                 },
@@ -752,7 +754,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     id: 'comparador-chart-conversion',
                     real: 'conversionReal',
                     std: 'conversionStd',
-                    eje: 'Conversi?n alimenticia',
+                    eje: 'CONVERSIÓN ALIMENTICIA',
                     decimales: 3,
                     color: '#FFD60A'
                 },
@@ -760,9 +762,17 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     id: 'comparador-chart-peso-huevo',
                     real: 'pesoHuevoReal',
                     std: 'pesoHuevoStd',
-                    eje: 'Peso del huevo (g)',
+                    eje: 'PESO DEL HUEVO (G)',
                     decimales: 2,
                     color: '#30D158'
+                },
+                {
+                    id: 'comparador-chart-alimento',
+                    real: 'consumoAlimentoReal',
+                    std: 'consumoAlimentoStd',
+                    eje: 'CONSUMO DE ALIMENTO (G)',
+                    decimales: 2,
+                    color: '#0A84FF'
                 }
             ];
 
@@ -776,7 +786,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                         datasets: [
                             {
                                 type: 'bar',
-                                label: 'Real',
+                                label: 'REAL',
                                 data: datos.map(d => d[spec.real]),
                                 backgroundColor: spec.color + 'B8',
                                 borderColor: spec.color,
@@ -785,10 +795,10 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                             },
                             {
                                 type: 'line',
-                                label: 'Est?ndar',
+                                label: 'ESTÁNDAR',
                                 data: datos.map(d => d[spec.std]),
-                                borderColor: '#30D158',
-                                backgroundColor: '#30D158',
+                                borderColor: '#FF453A',
+                                backgroundColor: '#FF453A',
                                 borderDash: [6, 4],
                                 borderWidth: 2.5,
                                 pointRadius: 3,
@@ -809,7 +819,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                             tooltip: {
                                 callbacks: {
                                     label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y === null
-                                        ? 'sin dato'
+                                        ? 'SIN DATO'
                                         : Number(ctx.parsed.y).toFixed(spec.decimales)}`
                                 }
                             }
@@ -948,7 +958,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
                     legend: { position: 'bottom', labels: { color: tickColor, usePointStyle: true, pointStyle: 'circle', boxWidth: 7, padding: 14 } },
-                    tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y === null ? 'sin dato' : ctx.parsed.y.toFixed(decimales)} · ${ctx.dataset.lotesValidos?.[ctx.dataIndex] || 0} lotes` } }
+                    tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y === null ? 'SIN DATO' : ctx.parsed.y.toFixed(decimales)} · ${ctx.dataset.lotesValidos?.[ctx.dataIndex] || 0} lotes` } }
                 },
                 scales: {
                     x: { grid: { display: false }, ticks: { color: tickColor } },
