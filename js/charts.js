@@ -623,6 +623,10 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
             const resumen = document.getElementById('comparador-semanas-resumen');
             const cuerpo = document.getElementById('comparador-semanas-cuerpo');
             if (!lista || !resumen || !cuerpo) return;
+            window.__comparadorSemanalCharts = window.__comparadorSemanalCharts || {};
+            Object.values(window.__comparadorSemanalCharts).forEach(chart => chart.destroy());
+            window.__comparadorSemanalCharts = {};
+
 
             const semanas = [...(PRODUCCION_DATA?.semanas || [])]
                 .sort((a, b) => obtenerClaveSem(a).localeCompare(obtenerClaveSem(b)));
@@ -688,6 +692,95 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 masaReal: promedio(sem, 'masaHuevoReal'),
                 masaStd: promedio(sem, 'masaHuevoStd')
             }));
+
+
+            const etiquetasGrafico = datos.map(d => formatearEtiquetaSemana(d.sem, true));
+            const specsGraficos = [
+                {
+                    id: 'comparador-chart-postura',
+                    real: 'posturaReal',
+                    std: 'posturaStd',
+                    eje: 'Postura (%)',
+                    decimales: 1,
+                    color: '#FF9F0A'
+                },
+                {
+                    id: 'comparador-chart-huevos',
+                    real: 'huevosReal',
+                    std: 'huevosStd',
+                    eje: 'Huevos por ave alojada',
+                    decimales: 1,
+                    color: '#0A84FF'
+                },
+                {
+                    id: 'comparador-chart-masa',
+                    real: 'masaReal',
+                    std: 'masaStd',
+                    eje: 'Masa de huevo (g)',
+                    decimales: 2,
+                    color: '#BF5AF2'
+                }
+            ];
+
+            specsGraficos.forEach(spec => {
+                const canvas = document.getElementById(spec.id);
+                if (!canvas || typeof Chart === 'undefined') return;
+                window.__comparadorSemanalCharts[spec.id] = new Chart(canvas.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: etiquetasGrafico,
+                        datasets: [
+                            {
+                                type: 'bar',
+                                label: 'Real',
+                                data: datos.map(d => d[spec.real]),
+                                backgroundColor: spec.color + 'B8',
+                                borderColor: spec.color,
+                                borderWidth: 1,
+                                borderRadius: 5
+                            },
+                            {
+                                type: 'line',
+                                label: 'Est?ndar',
+                                data: datos.map(d => d[spec.std]),
+                                borderColor: '#30D158',
+                                backgroundColor: '#30D158',
+                                borderDash: [6, 4],
+                                borderWidth: 2.5,
+                                pointRadius: 3,
+                                tension: 0.2,
+                                spanGaps: false
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { usePointStyle: true, boxWidth: 8, color: '#8E8E93' }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y === null
+                                        ? 'sin dato'
+                                        : Number(ctx.parsed.y).toFixed(spec.decimales)}`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { color: '#8E8E93' } },
+                            y: {
+                                beginAtZero: true,
+                                title: { display: true, text: spec.eje, color: '#8E8E93' },
+                                ticks: { color: '#8E8E93' }
+                            }
+                        }
+                    }
+                });
+            });
 
             const primera = datos[0], ultima = datos[datos.length - 1];
             const delta = (campo, decimales, unidad) => {
