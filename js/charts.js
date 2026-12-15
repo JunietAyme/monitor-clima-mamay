@@ -690,7 +690,13 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 huevosReal: promedio(sem, 'huevosAveReal'),
                 huevosStd: promedio(sem, 'huevosAveStd'),
                 masaReal: promedio(sem, 'masaHuevoReal'),
-                masaStd: promedio(sem, 'masaHuevoStd')
+                masaStd: promedio(sem, 'masaHuevoStd'),
+                mortalidadReal: promedio(sem, 'mortSemPct'),
+                mortalidadStd: promedio(sem, 'mortStdPct'),
+                pesoReal: promedio(sem, 'graSem'),
+                pesoStd: promedio(sem, 'graStd'),
+                conversionReal: promedio(sem, 'convSem'),
+                conversionStd: promedio(sem, 'convStd')
             }));
 
 
@@ -719,6 +725,30 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     eje: 'Masa de huevo (g)',
                     decimales: 2,
                     color: '#BF5AF2'
+                },
+                {
+                    id: 'comparador-chart-mortalidad',
+                    real: 'mortalidadReal',
+                    std: 'mortalidadStd',
+                    eje: 'Mortalidad semanal (%)',
+                    decimales: 2,
+                    color: '#FF453A'
+                },
+                {
+                    id: 'comparador-chart-peso',
+                    real: 'pesoReal',
+                    std: 'pesoStd',
+                    eje: 'Peso del ave (g)',
+                    decimales: 0,
+                    color: '#64D2FF'
+                },
+                {
+                    id: 'comparador-chart-conversion',
+                    real: 'conversionReal',
+                    std: 'conversionStd',
+                    eje: 'Conversi?n alimenticia',
+                    decimales: 3,
+                    color: '#FFD60A'
                 }
             ];
 
@@ -797,6 +827,9 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 const difPostura = gap(d.posturaReal, d.posturaStd);
                 const difHuevos = gap(d.huevosReal, d.huevosStd);
                 const difMasa = gap(d.masaReal, d.masaStd);
+                const difMortalidad = gap(d.mortalidadReal, d.mortalidadStd);
+                const difPeso = gap(d.pesoReal, d.pesoStd);
+                const difConversion = gap(d.conversionReal, d.conversionStd);
                 return `<tr class="border-b border-black/[0.05] dark:border-white/[0.06]">
                     <td class="py-2.5 px-2 font-semibold whitespace-nowrap">${formatearEtiquetaSemana(d.sem, true)}</td>
                     <td class="py-2.5 px-2 text-right">${fmt(d.posturaReal)}%</td>
@@ -808,6 +841,15 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     <td class="py-2.5 px-2 text-right">${fmt(d.masaReal, 2)}</td>
                     <td class="py-2.5 px-2 text-right">${fmt(d.masaStd, 2)}</td>
                     <td class="py-2.5 px-2 text-right">${difMasa === null ? '?' : fmt(difMasa, 2)}</td>
+                    <td class="py-2.5 px-2 text-right">${fmt(d.mortalidadReal, 2)}</td>
+                    <td class="py-2.5 px-2 text-right">${fmt(d.mortalidadStd, 2)}</td>
+                    <td class="py-2.5 px-2 text-right">${difMortalidad === null ? '?' : fmt(difMortalidad, 2) + ' pp'}</td>
+                    <td class="py-2.5 px-2 text-right">${fmt(d.pesoReal, 0)}</td>
+                    <td class="py-2.5 px-2 text-right">${fmt(d.pesoStd, 0)}</td>
+                    <td class="py-2.5 px-2 text-right">${difPeso === null ? '?' : fmt(difPeso, 0)}</td>
+                    <td class="py-2.5 px-2 text-right">${fmt(d.conversionReal, 3)}</td>
+                    <td class="py-2.5 px-2 text-right">${fmt(d.conversionStd, 3)}</td>
+                    <td class="py-2.5 px-2 text-right">${difConversion === null ? '?' : fmt(difConversion, 3)}</td>
                 </tr>`;
             }).join('');
         }
