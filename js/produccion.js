@@ -98,8 +98,8 @@ function numVal(v) {
                 pesoAveReal: pesoAveRealCol,
                 pesoAve: pesoAveRealCol,
                 aguaMl: find((h,g,t) => t.includes('AGUA')) || 21,
-                pesoHuevoStd: find((h,g) => g.includes('PESO HUEVO') && h.includes('STD')) || 22,
-                pesoHuevoReal: find((h,g) => g.includes('PESO HUEVO') && h.includes('REAL')) || 23,
+                pesoHuevoStd: find((h,g) => g.includes('PESO HUEVO') && h.includes('STD')) || 20,
+                pesoHuevoReal: find((h,g) => g.includes('PESO HUEVO') && h.includes('REAL')) || 21,
                 masaHuevoStd: find((h,g) => g.includes('MASA HUEVO') && h.includes('STD')),
                 masaHuevoReal: find((h,g) => g.includes('MASA HUEVO') && h.includes('REAL')),
                 huevosAveStd: find((h,g) => (g.includes('HUEVOS AVE') || g.includes('HUEVOS ALOJADA')) && h.includes('STD')),
@@ -207,11 +207,15 @@ function numVal(v) {
                         ? h.ws.getRow(24).getCell(columnas.pesoAveStd).value
                         : null;
                     const pesoAveStdResumen = numVal(pesoAveStdResumenRaw?.result ?? pesoAveStdResumenRaw);
+                    const pesoHuevoStdResumenRaw = h.ws.getRow(24).getCell(columnas.pesoHuevoStd).value;
+                    const pesoHuevoRealResumenRaw = h.ws.getRow(24).getCell(columnas.pesoHuevoReal).value;
+                    const pesoHuevoStdResumen = numVal(pesoHuevoStdResumenRaw?.result ?? pesoHuevoStdResumenRaw);
+                    const pesoHuevoRealResumen = numVal(pesoHuevoRealResumenRaw?.result ?? pesoHuevoRealResumenRaw);
                     if (semanasMap.has(infoSem.claveSem)) {
                         alert(`Semana duplicada para el mismo a\u00f1o en el libro: ${infoSem.etiqueta} (${h.anio}) en pesta\u00f1a '${h.sheetName}'.`);
                         return;
                     }
-                    semanasMap.set(infoSem.claveSem, infoSem);
+                    semanasMap.set(infoSem.claveSem, { ...infoSem, pesoHuevoStdResumen, pesoHuevoRealResumen });
 
                     h.ws.eachRow((row, rowNumber) => {
                         if (rowNumber <= h.headerRowIdx) return;
