@@ -589,7 +589,7 @@
                             <div class="h-56 relative"><canvas id="comparador-chart-masa"></canvas></div>
                         </div>
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
-                            <h4 class="text-xs font-semibold mb-2">Mortalidad semanal: real vs. est?ndar</h4>
+                            <h4 class="text-xs font-semibold mb-2">Mortalidad acumulada: real vs. est?ndar</h4>
                             <div class="h-56 relative"><canvas id="comparador-chart-mortalidad"></canvas></div>
                         </div>
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
@@ -615,8 +615,8 @@
                                     <th class="py-2 px-2 text-right">Masa real (g)</th>
                                     <th class="py-2 px-2 text-right">Est?ndar</th>
                                     <th class="py-2 px-2 text-right">Dif. (g)</th>
-                                    <th class="py-2 px-2 text-right">Mortalidad real (%)</th>
-                                    <th class="py-2 px-2 text-right">Est?ndar (%)</th>
+                                    <th class="py-2 px-2 text-right">Mortalidad acum. real (%)</th>
+                                    <th class="py-2 px-2 text-right">Est?ndar acum. (%)</th>
                                     <th class="py-2 px-2 text-right">Dif. (pp)</th>
                                     <th class="py-2 px-2 text-right">Peso real (g)</th>
                                     <th class="py-2 px-2 text-right">Est?ndar (g)</th>
@@ -630,6 +630,22 @@
                                 <tr><td colspan="10" class="py-4 text-center text-apple-grayText">Carga producci?n y selecciona semanas.</td></tr>
                             </tbody>
                         </table>
+                    </div>
+                    <div class="mt-5 space-y-3">
+                        <div>
+                            <h4 class="text-sm font-semibold">Aves muertas por galp?n y semana</h4>
+                            <p class="text-[11px] text-apple-grayText mt-1">Conteo semanal del Excel; si un galp?n tiene varios lotes, se suman sus muertes.</p>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-[700px] w-full text-left border-collapse text-xs">
+                                <thead class="border-b border-black/[0.08] dark:border-white/[0.08]">
+                                    <tr id="comparador-muertes-head"><th class="py-2 px-2">Galp?n</th></tr>
+                                </thead>
+                                <tbody id="comparador-muertes-body">
+                                    <tr><td class="py-3 px-2 text-center text-apple-grayText">Selecciona al menos dos semanas.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </section>
 

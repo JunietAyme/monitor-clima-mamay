@@ -69,6 +69,13 @@ function numVal(v) {
                 entradas.push({ col, encabezado, grupo: grupoActual, texto: `${grupoActual} ${encabezado}`.trim() });
             }
             const find = fn => entradas.find(e => fn(e.encabezado, e.grupo, e.texto))?.col ?? null;
+            const mortAcumCol = find(h => h.includes('ACUM')) || 13;
+            const mortStdCol = entradas.find(e =>
+                e.col === mortAcumCol + 1 && e.encabezado.includes('STD')
+            )?.col ?? (mortAcumCol + 1);
+            const pesoAveStdCol = find((h,g,t) => t.includes('PESO AVE') && h.includes('STD'));
+            const pesoAveRealCol = find((h,g,t) => t.includes('PESO AVE') && (h.includes('GR') || h.includes('REAL')))
+                || find((h,g,t) => t.includes('PESO AVE')) || 19;
             const c = {
                 fase: find(h => h.includes('FASE')) || 2,
                 linea: find(h => h.includes('LINEA')) || 3,
@@ -80,14 +87,16 @@ function numVal(v) {
                 difPost: find(h => h === 'DIF' || h.includes('DIFERENCIA')),
                 ventaEstado: find(h => h === 'VENTA' || h.includes('ESTADO VENTA')),
                 muertos: find(h => h.includes('MUERTOS')) || 11,
-                mortSemPct: find((h,g) => g.includes('MORTALIDAD') && (h.includes('%') || h.includes('SEM')) && !h.includes('ACUM') && !h.includes('STD')) || 12,
-                mortAcumPct: find((h,g) => g.includes('MORTALIDAD') && h.includes('ACUM')) || 13,
-                mortStdPct: find((h,g) => g.includes('MORTALIDAD') && h.includes('STD')) || 14,
+                mortSemPct: find((h,g) => (h.includes('MUERTO') || g.includes('MORTALIDAD')) && (h.includes('%') || h.includes('SEM')) && !h.includes('ACUM') && !h.includes('STD')) || 12,
+                mortAcumPct: mortAcumCol,
+                mortStdPct: mortStdCol,
                 graStd: find((h,g) => (g.includes('ALIMENT') || h.includes('GRA')) && h.includes('GRA') && h.includes('STD')) || 15,
                 graSem: find((h,g) => (g.includes('ALIMENT') || h.includes('GRA')) && h.includes('GRA') && h.includes('SEM')) || 16,
                 convStd: find((h,g,t) => t.includes('CONVERSION') && h.includes('STD')) || 17,
                 convReal: find((h,g,t) => t.includes('CONVERSION') && h.includes('REAL')) || 18,
-                pesoAve: find((h,g,t) => t.includes('PESO AVE') && (h.includes('GR') || h.includes('REAL'))) || find((h,g,t) => t.includes('PESO AVE')) || 19,
+                pesoAveStd: pesoAveStdCol,
+                pesoAveReal: pesoAveRealCol,
+                pesoAve: pesoAveRealCol,
                 aguaMl: find((h,g,t) => t.includes('AGUA')) || 21,
                 pesoHuevoStd: find((h,g) => g.includes('PESO HUEVO') && h.includes('STD')) || 22,
                 pesoHuevoReal: find((h,g) => g.includes('PESO HUEVO') && h.includes('REAL')) || 23,
@@ -229,7 +238,9 @@ function numVal(v) {
                         const graSem = numVal(valor('graSem'));
                         const convStd = numVal(valor('convStd'));
                         const convReal = numVal(valor('convReal'));
-                        const pesoAve = numVal(valor('pesoAve'));
+                        const pesoAveReal = numVal(valor('pesoAveReal')) ?? numVal(valor('pesoAve'));
+                        const pesoAveStd = numVal(valor('pesoAveStd'));
+                        const pesoAve = pesoAveReal;
                         const aguaMl = numVal(valor('aguaMl'));
                         const pesoHuevoStd = numVal(valor('pesoHuevoStd'));
                         const pesoHuevoReal = numVal(valor('pesoHuevoReal'));
@@ -271,6 +282,8 @@ function numVal(v) {
                             convStd,
                             convReal,
                             pesoAve,
+                            pesoAveReal,
+                            pesoAveStd,
                             aguaMl,
                             pesoHuevoStd,
                             pesoHuevoReal,
