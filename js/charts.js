@@ -1,3 +1,19 @@
+// MAMAY_MAYUSCULAS_CANVAS
+if (typeof CanvasRenderingContext2D !== 'undefined') {
+    const protoCanvasMamay = CanvasRenderingContext2D.prototype;
+    for (const metodoTexto of ['fillText', 'strokeText']) {
+        const originalTexto = protoCanvasMamay[metodoTexto];
+        if (typeof originalTexto === 'function' && !originalTexto.__mamayMayusculas) {
+            const textoMayusculas = function(texto, ...args) {
+                const valor = typeof texto === 'string' ? texto.toLocaleUpperCase('es-PE') : texto;
+                return originalTexto.call(this, valor, ...args);
+            };
+            textoMayusculas.__mamayMayusculas = true;
+            protoCanvasMamay[metodoTexto] = textoMayusculas;
+        }
+    }
+}
+
 function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
             const isDark = document.documentElement.classList.contains('dark');
             const gridColor = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)';
@@ -660,9 +676,9 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
             if (elegidas.length < 2) {
                 resumen.textContent = semanas.length
                     ? 'Marca al menos dos semanas para ver sus diferencias.'
-                    : 'Carga un Excel de producci?n para comparar semanas.';
+                    : 'Carga un Excel de producción para comparar semanas.';
                 cuerpo.innerHTML = '<tr><td colspan="19" class="py-4 text-center text-apple-grayText">Selecciona al menos dos semanas.</td></tr>';
-                muertesHead.innerHTML = '<th class="py-2 px-2">Galp?n</th>';
+                muertesHead.innerHTML = '<th class="py-2 px-2">Galpón</th>';
                 muertesBody.innerHTML = '<tr><td colspan="2" class="py-3 px-2 text-center text-apple-grayText">Selecciona al menos dos semanas.</td></tr>';
                 return;
             }
@@ -776,7 +792,120 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 }
             ];
 
+
+            const numerosGalponesPostura = [...galpones]
+                .filter(num => Number.isInteger(num) && num >= 1 && num <= 18)
+                .sort((a, b) => a - b);
+
+            const posturaPorSemanaGalpon = elegidas.map(sem => ({
+                sem,
+                valores: numerosGalponesPostura.map(num => {
+                    const registros = lotes.filter(l =>
+                        obtenerClaveSem(l) === obtenerClaveSem(sem)
+                        && Number(l.numGalpon) === num
+                        && Number(l.avesActual) > 0
+                    );
+                    const ponderado = campo => {
+                        const validos = registros.filter(l =>
+                            l[campo] !== null
+                            && l[campo] !== undefined
+                            && Number.isFinite(Number(l[campo]))
+                        );
+                        const pesoTotal = validos.reduce((s, l) => s + Number(l.avesActual), 0);
+                        if (!pesoTotal) return null;
+                        return validos.reduce(
+                            (s, l) => s + Number(l[campo]) * Number(l.avesActual),
+                            0
+                        ) / pesoTotal;
+                    };
+                    return { num, real: ponderado('postSem'), std: ponderado('postStd') };
+                })
+            }));
+
+            const galponesConPostura = numerosGalponesPostura.filter(num =>
+                posturaPorSemanaGalpon.some(m => m.valores.some(v =>
+                    v.num === num && (v.real !== null || v.std !== null)
+                ))
+            );
+
+            const canvasPostura = document.getElementById('comparador-chart-postura');
+            if (canvasPostura && typeof Chart !== 'undefined' && galponesConPostura.length) {
+                const coloresPosturaReal = [
+                    '#0A84FF', '#FF9F0A', '#BF5AF2', '#30D158',
+                    '#64D2FF', '#FFD60A', '#FF375F', '#AC8E68'
+                ];
+                const seriesPostura = posturaPorSemanaGalpon.flatMap((m, indice) => {
+                    const etiquetaSem = formatearEtiquetaSemana(m.sem, true).toLocaleUpperCase('es-PE');
+                    const valorDe = (campo, num) =>
+                        m.valores.find(v => v.num === num)?.[campo] ?? null;
+                    const colorReal = coloresPosturaReal[indice % coloresPosturaReal.length];
+                    return [
+                        {
+                            type: 'bar',
+                            label: `${etiquetaSem} REAL`,
+                            data: galponesConPostura.map(num => valorDe('real', num)),
+                            borderColor: colorReal,
+                            backgroundColor: colorReal + 'B8',
+                            borderWidth: 1,
+                            borderRadius: 4,
+                            barPercentage: 0.85,
+                            categoryPercentage: 0.8
+                        },
+                        {
+                            type: 'line',
+                            label: `${etiquetaSem} EST\u00c1NDAR`,
+                            data: galponesConPostura.map(num => valorDe('std', num)),
+                            borderColor: '#FF453A',
+                            backgroundColor: '#FF453A',
+                            borderDash: [5, 4],
+                            borderWidth: 2,
+                            pointRadius: 2.5,
+                            tension: 0.2,
+                            spanGaps: false,
+                            fill: false
+                        }
+                    ];
+                });
+
+                window.__comparadorSemanalCharts['comparador-chart-postura'] =
+                    new Chart(canvasPostura.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: galponesConPostura.map(num => `G${String(num).padStart(2, '0')}`),
+                            datasets: seriesPostura
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            interaction: { mode: 'index', intersect: false },
+                            plugins: {
+                                legend: {
+                                    position: 'bottom',
+                                    labels: { usePointStyle: true, boxWidth: 8, color: '#8E8E93' }
+                                },
+                                tooltip: {
+                                    callbacks: {
+                                        label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y === null
+                                            ? 'SIN DATO'
+                                            : Number(ctx.parsed.y).toFixed(1) + '%'}`
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: { grid: { display: false }, ticks: { color: '#8E8E93' } },
+                                y: {
+                                    beginAtZero: true,
+                                    suggestedMax: 100,
+                                    title: { display: true, text: 'POSTURA (%)', color: '#8E8E93' },
+                                    ticks: { color: '#8E8E93' }
+                                }
+                            }
+                        }
+                    });
+            }
+
             specsGraficos.forEach(spec => {
+                if (spec.id === 'comparador-chart-postura') return;
                 const canvas = document.getElementById(spec.id);
                 if (!canvas || typeof Chart === 'undefined') return;
                 window.__comparadorSemanalCharts[spec.id] = new Chart(canvas.getContext('2d'), {
@@ -879,7 +1008,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
 
             const numsGalpones = [...galpones].sort((a, b) => a - b);
             muertesHead.innerHTML =
-                '<th class="py-2 px-2">Galp?n</th>' +
+                '<th class="py-2 px-2">Galpón</th>' +
                 elegidas.map(sem => `<th class="py-2 px-3 text-right whitespace-nowrap">${formatearEtiquetaSemana(sem, true)}</th>`).join('') +
                 '<th class="py-2 px-3 text-right">Total</th>';
 

@@ -34,3 +34,9 @@
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: rgba(142, 142, 147, 0.28); border-radius: 999px; }
         ::-webkit-scrollbar-thumb:hover { background: rgba(142, 142, 147, 0.48); }
+
+
+/* MAMAY_MAYUSCULAS_TOTALES */
+html, body, body *, body *::placeholder {
+    text-transform: uppercase !important;
+}

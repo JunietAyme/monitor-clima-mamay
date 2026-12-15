@@ -660,7 +660,7 @@ function numVal(v) {
                 actualizarUIProduccionCargada();
                 if (vistaPrincipalActual === 'cruce') renderizarVistaCruce();
             } catch (err) {
-                console.warn('No se pudo cargar la producci?n compartida:', err);
+                console.warn('No se pudo cargar la producción compartida:', err);
             }
         }
 
