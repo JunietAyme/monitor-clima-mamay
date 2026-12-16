@@ -620,7 +620,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     <td class="py-3 px-3 text-right font-mono tabular-nums">${f.avesActual > 0 ? f.avesActual.toLocaleString('es-PE') : '0'}</td>
                     <td class="py-3 px-3 text-right font-mono tabular-nums ${clasePost}">${f.postSem !== null ? f.postSem.toFixed(1) + '%' : '—'}</td>
                     <td class="py-3 px-3 text-right font-mono text-apple-grayText tabular-nums">${f.postStd !== null ? f.postStd.toFixed(1) + '%' : '—'}</td>
-                    <td class="py-3 px-3 text-right font-mono tabular-nums">${f.javasDiarias > 0 ? Math.round(f.javasDiarias).toLocaleString('es-PE') : '—'}</td>
+                    <td class="py-3 px-3 text-right font-mono tabular-nums">${Number.isFinite(f.graSem) ? f.graSem.toFixed(2) : '-'}</td>
                     <td class="py-3 px-3 text-right font-mono tabular-nums">${f.mortSemPct !== null ? f.mortSemPct.toFixed(2) + '%' : '—'}</td>
                     <td class="py-3 px-3 text-right font-mono text-apple-blue tabular-nums">${f.aguaMl !== null ? Math.round(f.aguaMl) : '—'}</td>
                     <td class="py-3 px-3 text-right font-mono tabular-nums">${f.tempProm !== null ? f.tempProm.toFixed(1) + '°' : '—'}</td>
