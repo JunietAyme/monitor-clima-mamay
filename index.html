@@ -123,7 +123,7 @@
                 </button>
                 <button type="button" onclick="cambiarVistaPrincipal('cruce')" id="tab-vista-cruce"
                     class="py-2 px-3.5 rounded-xl text-xs font-medium transition-all text-center text-apple-grayText flex items-center justify-center gap-1.5">
-                    <span>Clima × Producción</span>
+                    <span>PRODUCCI&#211;N</span>
                     <span id="badge-tab-semanas" class="px-1.5 py-0.2 rounded-md text-[10px] font-semibold bg-apple-orange/15 text-apple-orangeLight dark:text-apple-orange">Excel</span>
                 </button>
             </div>
@@ -592,38 +592,38 @@
                         </details>
                     </div>
 <p id="comparador-semanas-resumen" class="hidden"></p>
-                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
                             <h4 class="text-xs font-semibold mb-2">POSTURA POR GALPÓN: REAL Y ESTÁNDAR POR SEMANA</h4>
-                            <div class="h-56 relative"><canvas id="comparador-chart-postura"></canvas></div>
+                            <div class="h-80 relative"><canvas id="comparador-chart-postura"></canvas></div>
                         </div>
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
                             <h4 class="text-xs font-semibold mb-2">HUEVOS POR AVE: REAL VS. ESTÁNDAR</h4>
-                            <div class="h-56 relative"><canvas id="comparador-chart-huevos"></canvas></div>
+                            <div class="h-80 relative"><canvas id="comparador-chart-huevos"></canvas></div>
                         </div>
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
                             <h4 class="text-xs font-semibold mb-2">MASA DE HUEVO: REAL VS. ESTÁNDAR</h4>
-                            <div class="h-56 relative"><canvas id="comparador-chart-masa"></canvas></div>
+                            <div class="h-80 relative"><canvas id="comparador-chart-masa"></canvas></div>
                         </div>
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
                             <h4 class="text-xs font-semibold mb-2">MORTALIDAD ACUMULADA: REAL VS. ESTÁNDAR</h4>
-                            <div class="h-56 relative"><canvas id="comparador-chart-mortalidad"></canvas></div>
+                            <div class="h-80 relative"><canvas id="comparador-chart-mortalidad"></canvas></div>
                         </div>
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
                             <h4 class="text-xs font-semibold mb-2">PESO DEL AVE: REAL VS. ESTÁNDAR</h4>
-                            <div class="h-56 relative"><canvas id="comparador-chart-peso"></canvas></div>
+                            <div class="h-80 relative"><canvas id="comparador-chart-peso"></canvas></div>
                         </div>
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
                             <h4 class="text-xs font-semibold mb-2">CONVERSIÓN ALIMENTICIA: REAL VS. ESTÁNDAR</h4>
-                            <div class="h-56 relative"><canvas id="comparador-chart-conversion"></canvas></div>
+                            <div class="h-80 relative"><canvas id="comparador-chart-conversion"></canvas></div>
                         </div>
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
                             <h4 class="text-xs font-semibold mb-2">PESO DEL HUEVO: REAL VS. ESTÁNDAR</h4>
-                            <div class="h-56 relative"><canvas id="comparador-chart-peso-huevo"></canvas></div>
+                            <div class="h-80 relative"><canvas id="comparador-chart-peso-huevo"></canvas></div>
                         </div>
                         <div class="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-3">
                             <h4 class="text-xs font-semibold mb-2">CONSUMO DE ALIMENTO: REAL VS. ESTÁNDAR</h4>
-                            <div class="h-56 relative"><canvas id="comparador-chart-alimento"></canvas></div>
+                            <div class="h-80 relative"><canvas id="comparador-chart-alimento"></canvas></div>
                         </div>
                     </div>
                     <div class="overflow-x-auto">
@@ -691,7 +691,7 @@
                                     <th class="py-3 px-3 text-right">Aves</th>
                                     <th class="py-3 px-3 text-right">% Postura</th>
                                     <th class="py-3 px-3 text-right">% Std</th>
-                                    <th class="py-3 px-3 text-right">Javas/d</th>
+                                    <th class="py-3 px-3 text-right">CONSUMO (G/AVE/DIA)</th>
                                     <th class="py-3 px-3 text-right">Mort. %</th>
                                     <th class="py-3 px-3 text-right">Agua ml</th>
                                     <th class="py-3 px-3 text-right">T. Prom</th>
@@ -773,7 +773,7 @@
                     <div class="grid grid-cols-4 gap-2 text-xs">
                         <div><span class="text-[10px] text-apple-grayText block">Aves</span><strong id="modal-prod-aves" class="font-mono">--</strong></div>
                         <div><span class="text-[10px] text-apple-grayText block">Postura</span><strong id="modal-prod-post" class="font-mono">--</strong></div>
-                        <div><span class="text-[10px] text-apple-grayText block">Javas/d</span><strong id="modal-prod-javas" class="font-mono">--</strong></div>
+                        <div><span class="text-[10px] text-apple-grayText block">CONSUMO SEM. (G)</span><strong id="modal-prod-javas" class="font-mono">--</strong></div>
                         <div><span class="text-[10px] text-apple-grayText block">Agua</span><strong id="modal-prod-agua" class="font-mono">--</strong></div>
                     </div>
                 </div>

@@ -620,7 +620,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     <td class="py-3 px-3 text-right font-mono tabular-nums">${f.avesActual > 0 ? f.avesActual.toLocaleString('es-PE') : '0'}</td>
                     <td class="py-3 px-3 text-right font-mono tabular-nums ${clasePost}">${f.postSem !== null ? f.postSem.toFixed(1) + '%' : '—'}</td>
                     <td class="py-3 px-3 text-right font-mono text-apple-grayText tabular-nums">${f.postStd !== null ? f.postStd.toFixed(1) + '%' : '—'}</td>
-                    <td class="py-3 px-3 text-right font-mono tabular-nums">${f.javasDiarias > 0 ? Math.round(f.javasDiarias).toLocaleString('es-PE') : '—'}</td>
+                    <td class="py-3 px-3 text-right font-mono tabular-nums">${Number.isFinite(f.graSem) ? f.graSem.toFixed(2) : '-'}</td>
                     <td class="py-3 px-3 text-right font-mono tabular-nums">${f.mortSemPct !== null ? f.mortSemPct.toFixed(2) + '%' : '—'}</td>
                     <td class="py-3 px-3 text-right font-mono text-apple-blue tabular-nums">${f.aguaMl !== null ? Math.round(f.aguaMl) : '—'}</td>
                     <td class="py-3 px-3 text-right font-mono tabular-nums">${f.tempProm !== null ? f.tempProm.toFixed(1) + '°' : '—'}</td>
@@ -829,7 +829,87 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
             );
 
             const canvasPostura = document.getElementById('comparador-chart-postura');
-            if (canvasPostura && typeof Chart !== 'undefined' && galponesConPostura.length) {
+            if (canvasPostura && typeof Chart !== 'undefined' && numerosGalponesPostura.length === 1) {
+                const muestrasPosturaUnGalpon = posturaPorSemanaGalpon
+                    .map(m => ({ sem: m.sem, valor: m.valores[0] }))
+                    .filter(m => m.valor && (m.valor.real !== null || m.valor.std !== null));
+
+                if (muestrasPosturaUnGalpon.length) {
+                    window.__comparadorSemanalCharts['comparador-chart-postura'] =
+                        new Chart(canvasPostura.getContext('2d'), {
+                            type: 'bar',
+                            data: {
+                                labels: muestrasPosturaUnGalpon.map(m => 'SEM ' + String(m.sem.numSem).padStart(2, '0')),
+                                datasets: [
+                                    {
+                                        type: 'bar',
+                                        label: 'REAL',
+                                        data: muestrasPosturaUnGalpon.map(m => m.valor.real),
+                                        backgroundColor: '#0A84FFB8',
+                                        borderColor: '#0A84FF',
+                                        borderWidth: 1,
+                                        borderRadius: 7,
+                                        maxBarThickness: 56,
+                                        order: 2
+                                    },
+                                    {
+                                        type: 'line',
+                                        label: 'EST\u00c1NDAR',
+                                        data: muestrasPosturaUnGalpon.map(m => m.valor.std),
+                                        borderColor: '#FF453A',
+                                        backgroundColor: '#FF453A',
+                                        borderWidth: 2.5, borderDash: [6, 4],
+                                        pointRadius: 4,
+                                        pointBackgroundColor: '#FFFFFF',
+                                        pointBorderColor: '#FF453A',
+                                        tension: 0.15,
+                                        pointHoverRadius: 6,
+                                        spanGaps: false,
+                                        order: 1
+                                    }
+                                ]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                interaction: { mode: 'index', intersect: false },
+                                plugins: {
+                                    legend: {
+                                        position: 'bottom',
+                                        labels: {
+                                            usePointStyle: true,
+                                            boxWidth: 9,
+                                            padding: 16
+                                        }
+                                    },
+                                    tooltip: {
+                                        callbacks: {
+                                            afterBody: items => {
+                                                if (!items.length) return '';
+                                                const item = items[0];
+                                                const datasets = item.chart.data.datasets;
+                                                const real = datasets[0].data[item.dataIndex];
+                                                const std = datasets[1].data[item.dataIndex];
+                                                if (real === null || std === null) return '';
+                                                const dif = Number(real) - Number(std);
+                                                if (!Number.isFinite(dif)) return '';
+                                                return 'BRECHA: ' + (dif > 0 ? '+' : '') +
+                                                    dif.toFixed(1) + ' PP';
+                                            },
+                                            label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y === null
+                                                ? 'SIN DATO' : Number(ctx.parsed.y).toFixed(1) + '%'}`
+                                        }
+                                    }
+                                },
+                                scales: {
+                                    x: { grid: { display: false } },
+                                    y: { beginAtZero: false, min: Math.max(0, Math.floor(Math.min(...muestrasPosturaUnGalpon.flatMap(m => [m.valor.real, m.valor.std]).filter(v => v !== null && Number.isFinite(Number(v)))) - 2)), max: Math.min(100, Math.ceil(Math.max(...muestrasPosturaUnGalpon.flatMap(m => [m.valor.real, m.valor.std]).filter(v => v !== null && Number.isFinite(Number(v)))) + 2)),
+                                         title: { display: true, text: 'POSTURA (%)' } }
+                                }
+                            }
+                        });
+                }
+            } else if (canvasPostura && typeof Chart !== 'undefined' && galponesConPostura.length) {
                 const coloresPosturaReal = [
                     '#0A84FF', '#FF9F0A', '#BF5AF2', '#30D158',
                     '#64D2FF', '#FFD60A', '#FF375F', '#AC8E68'
@@ -908,10 +988,17 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 if (spec.id === 'comparador-chart-postura') return;
                 const canvas = document.getElementById(spec.id);
                 if (!canvas || typeof Chart === 'undefined') return;
+                const valores = datos
+                    .flatMap(d => [d[spec.real], d[spec.std]])
+                    .filter(v => v !== null && v !== undefined && Number.isFinite(Number(v)))
+                    .map(Number);
+                const minimo = valores.length ? Math.min(...valores) : 0;
+                const maximo = valores.length ? Math.max(...valores) : 1;
+                const margen = Math.max((maximo - minimo) * 0.2, Math.abs(maximo) * 0.03, 0.01);
                 window.__comparadorSemanalCharts[spec.id] = new Chart(canvas.getContext('2d'), {
                     type: 'bar',
                     data: {
-                        labels: etiquetasGrafico,
+                        labels: datos.map(d => 'SEM ' + String(d.sem.numSem).padStart(2, '0')),
                         datasets: [
                             {
                                 type: 'bar',
@@ -920,7 +1007,8 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                                 backgroundColor: spec.color + 'B8',
                                 borderColor: spec.color,
                                 borderWidth: 1,
-                                borderRadius: 5
+                                borderRadius: 7,
+                                maxBarThickness: 56
                             },
                             {
                                 type: 'line',
@@ -930,7 +1018,10 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                                 backgroundColor: '#FF453A',
                                 borderDash: [6, 4],
                                 borderWidth: 2.5,
-                                pointRadius: 3,
+                                pointRadius: 4,
+                                pointHoverRadius: 6,
+                                pointBackgroundColor: '#FFFFFF',
+                                pointBorderColor: '#FF453A',
                                 tension: 0.2,
                                 spanGaps: false
                             }
@@ -947,6 +1038,19 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                             },
                             tooltip: {
                                 callbacks: {
+                                    afterBody: items => {
+                                        if (!items.length) return '';
+                                        const i = items[0].dataIndex;
+                                        const d = datos[i];
+                                        const real = d[spec.real];
+                                        const std = d[spec.std];
+                                        if (real == null || std == null) return '';
+                                        const dif = Number(real) - Number(std);
+                                        if (!Number.isFinite(dif)) return '';
+                                        return 'BRECHA: ' + (dif > 0 ? '+' : '') +
+                                            dif.toFixed(spec.decimales) +
+                                            (spec.id === 'comparador-chart-mortalidad' ? ' PP' : '');
+                                    },
                                     label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y === null
                                         ? 'SIN DATO'
                                         : Number(ctx.parsed.y).toFixed(spec.decimales)}`
@@ -956,7 +1060,10 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                         scales: {
                             x: { grid: { display: false }, ticks: { color: '#8E8E93' } },
                             y: {
-                                beginAtZero: true,
+                                beginAtZero: false,
+                                min: Math.max(0, minimo - margen),
+                                max: spec.id === 'comparador-chart-postura' || spec.id === 'comparador-chart-mortalidad'
+                                    ? Math.min(100, maximo + margen) : maximo + margen,
                                 title: { display: true, text: spec.eje, color: '#8E8E93' },
                                 ticks: { color: '#8E8E93' }
                             }

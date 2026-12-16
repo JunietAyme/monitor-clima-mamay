@@ -94,7 +94,7 @@ let horaModalActual = null;
                     document.getElementById('modal-prod-linea').textContent = `${prodG.linea} · ${prodG.fase}`;
                     document.getElementById('modal-prod-aves').textContent = prodG.avesActual > 0 ? prodG.avesActual.toLocaleString('es-PE') : '0';
                     document.getElementById('modal-prod-post').textContent = prodG.postSem !== null ? `${prodG.postSem.toFixed(1)}%` : '—';
-                    document.getElementById('modal-prod-javas').textContent = prodG.javasDiarias > 0 ? Math.round(prodG.javasDiarias).toLocaleString('es-PE') : '—';
+                    document.getElementById('modal-prod-javas').textContent = Number.isFinite(prodG.graSem) ? prodG.graSem.toFixed(2) + ' g/ave/dia' : '-';
                     document.getElementById('modal-prod-agua').textContent = prodG.aguaMl !== null ? `${Math.round(prodG.aguaMl)} ml` : '—';
                 } else {
                     bloqueProd.classList.add('hidden');
