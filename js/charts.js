@@ -717,10 +717,10 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 pesoStd: promedio(sem, 'pesoAveStd'),
                 conversionReal: promedio(sem, 'convReal'),
                 conversionStd: promedio(sem, 'convStd', true),
-                pesoHuevoReal: sem.pesoHuevoRealResumen ?? null,
-                pesoHuevoStd: sem.pesoHuevoStdResumen ?? null,
-                consumoAlimentoReal: sem.consumoAlimentoRealResumen ?? null,
-                consumoAlimentoStd: sem.consumoAlimentoStdResumen ?? null
+                pesoHuevoReal: promedio(sem, 'pesoHuevoReal'),
+                pesoHuevoStd: promedio(sem, 'pesoHuevoStd'),
+                consumoAlimentoReal: promedio(sem, 'graSem'),
+                consumoAlimentoStd: promedio(sem, 'graStd', true)
             }));
 
 
