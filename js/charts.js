@@ -842,7 +842,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                                 labels: muestrasPosturaUnGalpon.map(m => 'SEM ' + String(m.sem.numSem).padStart(2, '0')),
                                 datasets: [
                                     {
-                                        type: 'bar',
+                                        type: 'bar', order: 10,
                                         label: 'REAL',
                                         data: muestrasPosturaUnGalpon.map(m => m.valor.real),
                                         backgroundColor: '#0A84FFB8',
@@ -850,10 +850,9 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                                         borderWidth: 1,
                                         borderRadius: 7,
                                         maxBarThickness: 56,
-                                        order: 2
                                     },
                                     {
-                                        type: 'line',
+                                        type: 'line', order: -10,
                                         label: 'EST\u00c1NDAR',
                                         data: muestrasPosturaUnGalpon.map(m => m.valor.std),
                                         borderColor: '#FF453A',
@@ -865,7 +864,6 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                                         tension: 0.15,
                                         pointHoverRadius: 6,
                                         spanGaps: false,
-                                        order: 1
                                     }
                                 ]
                             },
@@ -921,7 +919,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                     const colorReal = coloresPosturaReal[indice % coloresPosturaReal.length];
                     return [
                         {
-                            type: 'bar',
+                            type: 'bar', order: 10,
                             label: `${etiquetaSem} REAL`,
                             data: galponesConPostura.map(num => valorDe('real', num)),
                             borderColor: colorReal,
@@ -932,7 +930,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                             categoryPercentage: 0.8
                         },
                         {
-                            type: 'line',
+                            type: 'line', order: -10,
                             label: `${etiquetaSem} EST\u00c1NDAR`,
                             data: galponesConPostura.map(num => valorDe('std', num)),
                             borderColor: '#FF453A',
@@ -996,12 +994,22 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                 const maximo = valores.length ? Math.max(...valores) : 1;
                 const margen = Math.max((maximo - minimo) * 0.2, Math.abs(maximo) * 0.03, 0.01);
                 window.__comparadorSemanalCharts[spec.id] = new Chart(canvas.getContext('2d'), {
+                    plugins: [{
+                        id: 'estandarSobreBarras',
+                        afterDatasetsDraw(chart) {
+                            chart.data.datasets.forEach((dataset, i) => {
+                                if (dataset.type === 'line' && chart.isDatasetVisible(i)) {
+                                    chart.getDatasetMeta(i).controller.draw();
+                                }
+                            });
+                        }
+                    }],
                     type: 'bar',
                     data: {
                         labels: datos.map(d => 'SEM ' + String(d.sem.numSem).padStart(2, '0')),
                         datasets: [
                             {
-                                type: 'bar',
+                                type: 'bar', order: 10,
                                 label: 'REAL',
                                 data: datos.map(d => d[spec.real]),
                                 backgroundColor: spec.color + 'B8',
@@ -1011,7 +1019,7 @@ function getChartBaseOptions(minY, maxY, rawLabels, mostrarLeyenda = true) {
                                 maxBarThickness: 56
                             },
                             {
-                                type: 'line',
+                                type: 'line', order: -10,
                                 label: 'ESTÁNDAR',
                                 data: datos.map(d => d[spec.std]),
                                 borderColor: '#FF453A',
