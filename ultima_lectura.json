@@ -1,62 +1,62 @@
 {
-  "timestamp": "2026-12-20T08:00:31.973903",
-  "fecha_hora": "20/12/2026 08:00",
+  "timestamp": "2026-12-20T09:00:55.278435",
+  "fecha_hora": "20/12/2026 09:00",
   "galpones": {
     "1": {
       "num": 1,
       "activo": true,
-      "temp": 28.3,
-      "ext": 26.9,
-      "hum": 77.0,
-      "exp": 26.1
+      "temp": 28.9,
+      "ext": 30.6,
+      "hum": 78.0,
+      "exp": 26.7
     },
     "2": {
       "num": 2,
       "activo": true,
-      "temp": 26.5,
-      "ext": 27.7,
-      "hum": 76.0,
-      "exp": 24.5
+      "temp": 27.3,
+      "ext": 33.5,
+      "hum": 74.0,
+      "exp": 25.3
     },
     "3": {
       "num": 3,
       "activo": true,
-      "temp": 28.2,
-      "ext": 26.6,
-      "hum": 75.0,
-      "exp": 24.1
+      "temp": 29.4,
+      "ext": 31.3,
+      "hum": 71.0,
+      "exp": 25.3
     },
     "4": {
       "num": 4,
       "activo": true,
-      "temp": 28.4,
-      "ext": 27.8,
+      "temp": 29.1,
+      "ext": 30.6,
       "hum": 76.0,
-      "exp": 26.8
+      "exp": 25.9
     },
     "5": {
       "num": 5,
       "activo": true,
-      "temp": 27.0,
-      "ext": 26.9,
-      "hum": 82.0,
-      "exp": 23.2
+      "temp": 27.9,
+      "ext": 28.9,
+      "hum": 79.0,
+      "exp": 24.1
     },
     "6": {
       "num": 6,
       "activo": true,
-      "temp": 27.4,
-      "ext": 27.0,
-      "hum": 82.0,
-      "exp": 24.9
+      "temp": 28.9,
+      "ext": 32.8,
+      "hum": 78.0,
+      "exp": 26.5
     },
     "7": {
       "num": 7,
       "activo": true,
-      "temp": 27.0,
-      "ext": 27.0,
-      "hum": 83.0,
-      "exp": 23.0
+      "temp": 28.0,
+      "ext": 31.9,
+      "hum": 80.0,
+      "exp": 24.0
     },
     "8": {
       "num": 8,
@@ -69,58 +69,58 @@
     "9": {
       "num": 9,
       "activo": true,
-      "temp": 27.2,
-      "ext": 27.1,
-      "hum": 77.0,
-      "exp": 25.3
+      "temp": 27.6,
+      "ext": 32.4,
+      "hum": 79.0,
+      "exp": 25.6
     },
     "10": {
       "num": 10,
       "activo": true,
-      "temp": 25.8,
-      "ext": 27.7,
-      "hum": 86.0,
-      "exp": 23.7
+      "temp": 28.5,
+      "ext": 34.5,
+      "hum": 81.0,
+      "exp": 26.4
     },
     "11": {
       "num": 11,
       "activo": true,
-      "temp": 28.1,
-      "ext": 26.8,
-      "hum": 80.0,
-      "exp": 26.1
+      "temp": 29.0,
+      "ext": 31.5,
+      "hum": 79.0,
+      "exp": 27.0
     },
     "12": {
       "num": 12,
       "activo": true,
-      "temp": 27.9,
-      "ext": 27.2,
-      "hum": 80.0,
+      "temp": 28.0,
+      "ext": 32.6,
+      "hum": 82.0,
       "exp": 25.6
     },
     "13": {
       "num": 13,
       "activo": true,
-      "temp": 26.9,
-      "ext": 26.9,
-      "hum": 80.0,
-      "exp": 25.0
+      "temp": 27.0,
+      "ext": 32.3,
+      "hum": 82.0,
+      "exp": 25.1
     },
     "14": {
       "num": 14,
       "activo": true,
-      "temp": 27.5,
-      "ext": 26.9,
-      "hum": 82.0,
-      "exp": 24.2
+      "temp": 28.4,
+      "ext": 29.6,
+      "hum": 80.0,
+      "exp": 25.1
     },
     "15": {
       "num": 15,
       "activo": true,
-      "temp": 28.4,
-      "ext": 27.6,
-      "hum": 81.0,
-      "exp": 25.8
+      "temp": 29.3,
+      "ext": 34.7,
+      "hum": 78.0,
+      "exp": 26.7
     }
   }
 }
