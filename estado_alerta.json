@@ -7,7 +7,7 @@
       "max_hum": 81.0,
       "max_exp": 27.9,
       "ultima_temp": 27.5,
-      "ultima_hum": 81.0,
+      "ultima_hum": 80.0,
       "inicio_alerta": "2026-12-21T00:00:37.606455",
       "ultimo_aviso_ts": "2026-12-21T22:00:43.749518"
     },
@@ -96,7 +96,7 @@
       "max_temp": 29.2,
       "max_hum": 83.0,
       "max_exp": 27.3,
-      "ultima_temp": 27.8,
+      "ultima_temp": 27.7,
       "ultima_hum": 82.0,
       "inicio_alerta": "2026-12-21T00:00:37.606455",
       "ultimo_aviso_ts": "2026-12-21T22:00:43.749518"
@@ -146,7 +146,7 @@
     "1": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "27.5|81.0|25.5|25.3",
+      "firma_previa": "27.5|80.0|25.5|25.3",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
@@ -154,20 +154,20 @@
       "ausencias": 0,
       "alerta_desconexion": false,
       "firma_previa": "25.9|80.0|25.6|23.9",
-      "ciclos_iguales": 0,
+      "ciclos_iguales": 1,
       "alerta_congelado": false
     },
     "3": {
       "ausencias": 0,
       "alerta_desconexion": false,
       "firma_previa": "27.8|77.0|25.2|23.7",
-      "ciclos_iguales": 0,
+      "ciclos_iguales": 1,
       "alerta_congelado": false
     },
     "4": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "26.7|79.0|26.1|23.5",
+      "firma_previa": "26.7|79.0|26.1|23.6",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
@@ -175,21 +175,21 @@
       "ausencias": 0,
       "alerta_desconexion": false,
       "firma_previa": "26.2|83.0|25.6|23.1",
-      "ciclos_iguales": 0,
+      "ciclos_iguales": 1,
       "alerta_congelado": false
     },
     "6": {
       "ausencias": 0,
       "alerta_desconexion": false,
       "firma_previa": "26.7|84.0|25.4|24.2",
-      "ciclos_iguales": 0,
+      "ciclos_iguales": 1,
       "alerta_congelado": false
     },
     "7": {
       "ausencias": 0,
       "alerta_desconexion": false,
       "firma_previa": "26.6|85.0|25.4|23.1",
-      "ciclos_iguales": 0,
+      "ciclos_iguales": 1,
       "alerta_congelado": false
     },
     "8": {
@@ -202,7 +202,7 @@
     "9": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "26.6|80.0|25.5|24.7",
+      "firma_previa": "26.6|80.0|25.4|24.7",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
@@ -210,13 +210,13 @@
       "ausencias": 0,
       "alerta_desconexion": false,
       "firma_previa": "25.5|87.0|25.7|23.3",
-      "ciclos_iguales": 0,
+      "ciclos_iguales": 1,
       "alerta_congelado": false
     },
     "11": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "27.8|82.0|25.5|25.8",
+      "firma_previa": "27.7|82.0|25.4|25.7",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
@@ -224,20 +224,20 @@
       "ausencias": 0,
       "alerta_desconexion": false,
       "firma_previa": "27.3|82.0|25.8|25.0",
-      "ciclos_iguales": 0,
+      "ciclos_iguales": 1,
       "alerta_congelado": false
     },
     "13": {
       "ausencias": 0,
       "alerta_desconexion": false,
       "firma_previa": "26.5|82.0|25.5|24.5",
-      "ciclos_iguales": 0,
+      "ciclos_iguales": 1,
       "alerta_congelado": false
     },
     "14": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "27.3|83.0|25.9|24.0",
+      "firma_previa": "27.3|83.0|25.8|24.0",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
@@ -245,7 +245,7 @@
       "ausencias": 0,
       "alerta_desconexion": false,
       "firma_previa": "28.4|79.0|25.7|25.8",
-      "ciclos_iguales": 1,
+      "ciclos_iguales": 2,
       "alerta_congelado": false
     }
   },
