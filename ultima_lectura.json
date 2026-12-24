@@ -1,12 +1,12 @@
 {
-  "timestamp": "2026-12-24T01:00:41.555505",
-  "fecha_hora": "24/12/2026 01:00",
+  "timestamp": "2026-12-24T02:00:39.127943",
+  "fecha_hora": "24/12/2026 02:00",
   "galpones": {
     "1": {
       "num": 1,
       "activo": true,
       "temp": 27.7,
-      "ext": 25.4,
+      "ext": 25.5,
       "hum": 80.0,
       "exp": 25.5
     },
@@ -23,30 +23,30 @@
       "activo": true,
       "temp": 27.9,
       "ext": 25.3,
-      "hum": 79.0,
+      "hum": 78.0,
       "exp": 23.8
     },
     "4": {
       "num": 4,
       "activo": true,
-      "temp": 26.8,
+      "temp": 26.9,
       "ext": 26.2,
       "hum": 81.0,
-      "exp": 23.6
+      "exp": 23.7
     },
     "5": {
       "num": 5,
       "activo": true,
-      "temp": 26.9,
-      "ext": 25.7,
+      "temp": 26.5,
+      "ext": 25.6,
       "hum": 83.0,
-      "exp": 23.1
+      "exp": 23.0
     },
     "6": {
       "num": 6,
       "activo": true,
       "temp": 26.8,
-      "ext": 25.5,
+      "ext": 25.4,
       "hum": 85.0,
       "exp": 24.3
     },
@@ -70,24 +70,24 @@
       "num": 9,
       "activo": true,
       "temp": 26.8,
-      "ext": 25.5,
+      "ext": 25.6,
       "hum": 80.0,
       "exp": 24.9
     },
     "10": {
       "num": 10,
       "activo": false,
-      "temp": 25.8,
-      "ext": 25.8,
-      "hum": 88.0,
-      "exp": 25.8
+      "temp": 25.7,
+      "ext": 25.9,
+      "hum": 87.0,
+      "exp": 25.7
     },
     "11": {
       "num": 11,
       "activo": true,
       "temp": 27.8,
-      "ext": 25.6,
-      "hum": 82.0,
+      "ext": 25.7,
+      "hum": 83.0,
       "exp": 25.8
     },
     "12": {
@@ -95,7 +95,7 @@
       "activo": true,
       "temp": 27.6,
       "ext": 25.8,
-      "hum": 82.0,
+      "hum": 83.0,
       "exp": 25.3
     },
     "13": {
@@ -103,7 +103,7 @@
       "activo": true,
       "temp": 26.5,
       "ext": 25.4,
-      "hum": 82.0,
+      "hum": 83.0,
       "exp": 24.5
     },
     "14": {
