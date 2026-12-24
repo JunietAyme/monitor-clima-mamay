@@ -9,7 +9,7 @@
       "ultima_temp": 28.3,
       "ultima_hum": 80.0,
       "inicio_alerta": "2026-12-23T00:00:41.874896",
-      "ultimo_aviso_ts": "2026-12-23T19:00:28.629091"
+      "ultimo_aviso_ts": "2026-12-23T19:01:28.243611"
     },
     "2": {
       "nivel": "CRITICO",
@@ -19,7 +19,7 @@
       "ultima_temp": 26.7,
       "ultima_hum": 78.0,
       "inicio_alerta": "2026-12-23T00:00:41.874896",
-      "ultimo_aviso_ts": "2026-12-23T19:00:28.629091"
+      "ultimo_aviso_ts": "2026-12-23T19:01:28.243611"
     },
     "3": {
       "nivel": "CRITICO",
@@ -29,7 +29,7 @@
       "ultima_temp": 28.9,
       "ultima_hum": 73.0,
       "inicio_alerta": "2026-12-23T00:00:41.874896",
-      "ultimo_aviso_ts": "2026-12-23T19:00:28.629091"
+      "ultimo_aviso_ts": "2026-12-23T19:01:28.243611"
     },
     "4": {
       "nivel": "CRITICO",
@@ -39,7 +39,7 @@
       "ultima_temp": 26.9,
       "ultima_hum": 81.0,
       "inicio_alerta": "2026-12-23T00:00:41.874896",
-      "ultimo_aviso_ts": "2026-12-23T19:00:28.629091"
+      "ultimo_aviso_ts": "2026-12-23T19:01:28.243611"
     },
     "5": {
       "nivel": "CRITICO",
@@ -49,7 +49,7 @@
       "ultima_temp": 27.7,
       "ultima_hum": 79.0,
       "inicio_alerta": "2026-12-23T00:00:41.874896",
-      "ultimo_aviso_ts": "2026-12-23T19:00:28.629091"
+      "ultimo_aviso_ts": "2026-12-23T19:01:28.243611"
     },
     "6": {
       "nivel": "CRITICO",
@@ -59,7 +59,7 @@
       "ultima_temp": 27.8,
       "ultima_hum": 80.0,
       "inicio_alerta": "2026-12-23T00:00:41.874896",
-      "ultimo_aviso_ts": "2026-12-23T19:00:28.629091"
+      "ultimo_aviso_ts": "2026-12-23T19:01:28.243611"
     },
     "7": {
       "nivel": "CRITICO",
@@ -69,7 +69,7 @@
       "ultima_temp": 28.1,
       "ultima_hum": 80.0,
       "inicio_alerta": "2026-12-23T00:00:41.874896",
-      "ultimo_aviso_ts": "2026-12-23T19:00:28.629091"
+      "ultimo_aviso_ts": "2026-12-23T19:01:28.243611"
     },
     "9": {
       "nivel": "CRITICO",
@@ -79,7 +79,7 @@
       "ultima_temp": 27.1,
       "ultima_hum": 80.0,
       "inicio_alerta": "2026-12-23T00:00:41.874896",
-      "ultimo_aviso_ts": "2026-12-23T19:00:28.629091"
+      "ultimo_aviso_ts": "2026-12-23T19:01:28.243611"
     },
     "10": {
       "nivel": "CRITICO",
@@ -89,7 +89,7 @@
       "ultima_temp": 27.8,
       "ultima_hum": 80.0,
       "inicio_alerta": "2026-12-23T00:00:41.874896",
-      "ultimo_aviso_ts": "2026-12-23T19:00:28.629091"
+      "ultimo_aviso_ts": "2026-12-23T19:01:28.243611"
     },
     "11": {
       "nivel": "CRITICO",
@@ -99,7 +99,7 @@
       "ultima_temp": 28.6,
       "ultima_hum": 80.0,
       "inicio_alerta": "2026-12-23T00:00:41.874896",
-      "ultimo_aviso_ts": "2026-12-23T19:00:28.629091"
+      "ultimo_aviso_ts": "2026-12-23T19:01:28.243611"
     },
     "12": {
       "nivel": "CRITICO",
@@ -109,7 +109,7 @@
       "ultima_temp": 28.3,
       "ultima_hum": 79.0,
       "inicio_alerta": "2026-12-23T00:00:41.874896",
-      "ultimo_aviso_ts": "2026-12-23T19:00:28.629091"
+      "ultimo_aviso_ts": "2026-12-23T19:01:28.243611"
     },
     "13": {
       "nivel": "CRITICO",
@@ -119,7 +119,7 @@
       "ultima_temp": 27.0,
       "ultima_hum": 81.0,
       "inicio_alerta": "2026-12-23T00:00:41.874896",
-      "ultimo_aviso_ts": "2026-12-23T19:00:28.629091"
+      "ultimo_aviso_ts": "2026-12-23T19:01:28.243611"
     },
     "14": {
       "nivel": "CRITICO",
@@ -129,7 +129,7 @@
       "ultima_temp": 28.0,
       "ultima_hum": 81.0,
       "inicio_alerta": "2026-12-23T00:00:41.874896",
-      "ultimo_aviso_ts": "2026-12-23T19:00:28.629091"
+      "ultimo_aviso_ts": "2026-12-23T19:01:28.243611"
     },
     "15": {
       "nivel": "CRITICO",
@@ -139,7 +139,7 @@
       "ultima_temp": 28.9,
       "ultima_hum": 77.0,
       "inicio_alerta": "2026-12-23T00:00:41.874896",
-      "ultimo_aviso_ts": "2026-12-23T19:00:28.629091"
+      "ultimo_aviso_ts": "2026-12-23T19:01:28.243611"
     }
   },
   "tecnico": {
