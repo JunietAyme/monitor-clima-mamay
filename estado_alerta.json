@@ -9,37 +9,37 @@
       "ultima_temp": 27.5,
       "ultima_hum": 81.0,
       "inicio_alerta": "2026-12-27T00:00:38.845785",
-      "ultimo_aviso_ts": "2026-12-27T19:44:34.137964"
+      "ultimo_aviso_ts": "2026-12-27T20:00:36.827842"
     },
     "2": {
       "nivel": "CRITICO",
       "max_temp": 28.8,
       "max_hum": 80.0,
       "max_exp": 26.7,
-      "ultima_temp": 26.8,
-      "ultima_hum": 76.0,
+      "ultima_temp": 26.7,
+      "ultima_hum": 77.0,
       "inicio_alerta": "2026-12-27T00:00:38.845785",
-      "ultimo_aviso_ts": "2026-12-27T19:44:34.137964"
+      "ultimo_aviso_ts": "2026-12-27T20:00:36.827842"
     },
     "3": {
       "nivel": "CRITICO",
       "max_temp": 30.7,
       "max_hum": 80.0,
       "max_exp": 26.7,
-      "ultima_temp": 28.2,
-      "ultima_hum": 76.0,
+      "ultima_temp": 28.1,
+      "ultima_hum": 77.0,
       "inicio_alerta": "2026-12-27T00:00:38.845785",
-      "ultimo_aviso_ts": "2026-12-27T19:44:34.137964"
+      "ultimo_aviso_ts": "2026-12-27T20:00:36.827842"
     },
     "4": {
       "nivel": "CRITICO",
       "max_temp": 29.1,
       "max_hum": 83.0,
       "max_exp": 27.2,
-      "ultima_temp": 27.1,
+      "ultima_temp": 27.0,
       "ultima_hum": 79.0,
       "inicio_alerta": "2026-12-27T00:00:38.845785",
-      "ultimo_aviso_ts": "2026-12-27T19:44:34.137964"
+      "ultimo_aviso_ts": "2026-12-27T20:00:36.827842"
     },
     "5": {
       "nivel": "CRITICO",
@@ -47,9 +47,9 @@
       "max_hum": 85.0,
       "max_exp": 25.8,
       "ultima_temp": 26.6,
-      "ultima_hum": 82.0,
+      "ultima_hum": 83.0,
       "inicio_alerta": "2026-12-27T00:00:38.845785",
-      "ultimo_aviso_ts": "2026-12-27T19:44:34.137964"
+      "ultimo_aviso_ts": "2026-12-27T20:00:36.827842"
     },
     "6": {
       "nivel": "CRITICO",
@@ -59,17 +59,17 @@
       "ultima_temp": 27.7,
       "ultima_hum": 82.0,
       "inicio_alerta": "2026-12-27T00:00:38.845785",
-      "ultimo_aviso_ts": "2026-12-27T19:44:34.137964"
+      "ultimo_aviso_ts": "2026-12-27T20:00:36.827842"
     },
     "7": {
       "nivel": "CRITICO",
       "max_temp": 29.3,
       "max_hum": 88.0,
       "max_exp": 25.3,
-      "ultima_temp": 26.9,
+      "ultima_temp": 26.8,
       "ultima_hum": 84.0,
       "inicio_alerta": "2026-12-27T00:00:38.845785",
-      "ultimo_aviso_ts": "2026-12-27T19:44:34.137964"
+      "ultimo_aviso_ts": "2026-12-27T20:00:36.827842"
     },
     "9": {
       "nivel": "CRITICO",
@@ -79,37 +79,37 @@
       "ultima_temp": 26.6,
       "ultima_hum": 80.0,
       "inicio_alerta": "2026-12-27T00:00:38.845785",
-      "ultimo_aviso_ts": "2026-12-27T19:44:34.137964"
+      "ultimo_aviso_ts": "2026-12-27T20:00:36.827842"
     },
     "10": {
       "nivel": "CRITICO",
       "max_temp": 30.1,
       "max_hum": 90.0,
       "max_exp": 30.1,
-      "ultima_temp": 26.5,
-      "ultima_hum": 84.0,
+      "ultima_temp": 26.3,
+      "ultima_hum": 85.0,
       "inicio_alerta": "2026-12-27T00:00:38.845785",
-      "ultimo_aviso_ts": "2026-12-27T19:44:34.137964"
+      "ultimo_aviso_ts": "2026-12-27T20:00:36.827842"
     },
     "11": {
       "nivel": "CRITICO",
       "max_temp": 30.3,
       "max_hum": 84.0,
       "max_exp": 28.3,
-      "ultima_temp": 28.4,
+      "ultima_temp": 28.3,
       "ultima_hum": 81.0,
       "inicio_alerta": "2026-12-27T00:00:38.845785",
-      "ultimo_aviso_ts": "2026-12-27T19:44:34.137964"
+      "ultimo_aviso_ts": "2026-12-27T20:00:36.827842"
     },
     "12": {
       "nivel": "CRITICO",
       "max_temp": 29.6,
       "max_hum": 84.0,
       "max_exp": 27.2,
-      "ultima_temp": 28.1,
-      "ultima_hum": 80.0,
+      "ultima_temp": 27.7,
+      "ultima_hum": 81.0,
       "inicio_alerta": "2026-12-27T00:00:38.845785",
-      "ultimo_aviso_ts": "2026-12-27T19:44:34.137964"
+      "ultimo_aviso_ts": "2026-12-27T20:00:36.827842"
     },
     "13": {
       "nivel": "CRITICO",
@@ -117,9 +117,9 @@
       "max_hum": 84.0,
       "max_exp": 26.7,
       "ultima_temp": 26.9,
-      "ultima_hum": 80.0,
+      "ultima_hum": 81.0,
       "inicio_alerta": "2026-12-27T00:00:38.845785",
-      "ultimo_aviso_ts": "2026-12-27T19:44:34.137964"
+      "ultimo_aviso_ts": "2026-12-27T20:00:36.827842"
     },
     "14": {
       "nivel": "CRITICO",
@@ -127,9 +127,9 @@
       "max_hum": 85.0,
       "max_exp": 26.2,
       "ultima_temp": 27.8,
-      "ultima_hum": 81.0,
+      "ultima_hum": 82.0,
       "inicio_alerta": "2026-12-27T00:00:38.845785",
-      "ultimo_aviso_ts": "2026-12-27T19:44:34.137964"
+      "ultimo_aviso_ts": "2026-12-27T20:00:36.827842"
     },
     "15": {
       "nivel": "CRITICO",
@@ -139,7 +139,7 @@
       "ultima_temp": 28.7,
       "ultima_hum": 79.0,
       "inicio_alerta": "2026-12-27T00:00:38.845785",
-      "ultimo_aviso_ts": "2026-12-27T19:44:34.137964"
+      "ultimo_aviso_ts": "2026-12-27T20:00:36.827842"
     }
   },
   "tecnico": {
@@ -147,48 +147,48 @@
       "ausencias": 0,
       "alerta_desconexion": false,
       "firma_previa": "27.5|81.0|25.8|25.2",
-      "ciclos_iguales": 0,
+      "ciclos_iguales": 1,
       "alerta_congelado": false
     },
     "2": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "26.8|76.0|25.9|24.8",
+      "firma_previa": "26.7|77.0|25.8|24.7",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
     "3": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "28.2|76.0|25.5|24.1",
+      "firma_previa": "28.1|77.0|25.5|24.0",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
     "4": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "27.1|79.0|26.5|25.2",
+      "firma_previa": "27.0|79.0|26.4|25.2",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
     "5": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "26.6|82.0|25.8|23.0",
+      "firma_previa": "26.6|83.0|25.6|23.0",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
     "6": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "27.7|82.0|25.7|25.2",
+      "firma_previa": "27.7|82.0|25.6|25.2",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
     "7": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "26.9|84.0|25.5|22.9",
+      "firma_previa": "26.8|84.0|25.5|23.0",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
@@ -202,49 +202,49 @@
     "9": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "26.6|80.0|25.8|24.7",
+      "firma_previa": "26.6|80.0|25.6|24.7",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
     "10": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "26.5|84.0|26.0|26.5",
+      "firma_previa": "26.3|85.0|25.8|26.3",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
     "11": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "28.4|81.0|25.7|26.4",
+      "firma_previa": "28.3|81.0|25.6|26.3",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
     "12": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "28.1|80.0|26.0|25.8",
+      "firma_previa": "27.7|81.0|25.9|25.4",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
     "13": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "26.9|80.0|25.8|25.0",
+      "firma_previa": "26.9|81.0|25.8|24.9",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
     "14": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "27.8|81.0|26.1|24.5",
+      "firma_previa": "27.8|82.0|26.0|24.5",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     },
     "15": {
       "ausencias": 0,
       "alerta_desconexion": false,
-      "firma_previa": "28.7|79.0|26.2|26.1",
+      "firma_previa": "28.7|79.0|26.0|26.1",
       "ciclos_iguales": 0,
       "alerta_congelado": false
     }
